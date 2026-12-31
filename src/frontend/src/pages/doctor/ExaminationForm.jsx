@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom'
+import { API_URL } from '../../config.js'
 
-const API_URL = 'http://localhost:5000/api'
 
 function ExaminationForm() {
     const { phieuKhamId } = useParams()

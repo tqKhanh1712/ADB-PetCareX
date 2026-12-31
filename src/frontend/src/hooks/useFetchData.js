@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { API_URL as API_BASE_URL } from '../config.js'
 
-const API_BASE_URL = 'http://localhost:5000/api';
 
 /**
  * Custom Hook để fetch dữ liệu từ API với xử lý loading/error/pagination

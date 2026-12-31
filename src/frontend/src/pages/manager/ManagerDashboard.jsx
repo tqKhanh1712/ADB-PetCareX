@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { API_URL } from '../../config.js'
 
-const API_URL = 'http://localhost:5000/api'
 
 function ManagerDashboard() {
     const [stats, setStats] = useState([])

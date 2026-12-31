@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { API_URL } from '../../config.js'
 
-const API_URL = 'http://localhost:5000/api'
 
 function MedicineSearch() {
     const [keyword, setKeyword] = useState('')

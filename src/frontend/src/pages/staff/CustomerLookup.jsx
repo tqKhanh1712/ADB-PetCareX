@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import NotificationToast from '../../components/common/NotificationToast'
 import ConfirmModal from '../../components/common/ConfirmModal'
+import { API_URL } from '../../config.js'
 
-const API_URL = 'http://localhost:5000/api'
 const ITEMS_PER_PAGE = 10
 
 function CustomerLookup() {
