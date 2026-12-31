@@ -1,6 +1,6 @@
 # 04. Dữ liệu và báo cáo
 
-Database có 22 bảng. Sơ đồ dưới đây gồm các bảng chính của nghiệp vụ.
+Database có 23 bảng. Sơ đồ dưới đây gồm các bảng chính của nghiệp vụ.
 
 ```mermaid
 erDiagram
@@ -8,6 +8,7 @@ erDiagram
     CapDoThanhVien ||--o{ TaiKhoanThanhVien : "xếp hạng"
     TaiKhoanThanhVien ||--o{ HoaDon : "thanh toán"
     TaiKhoanThanhVien ||--o{ TongChiTieuNam : "chi tiêu theo năm"
+    TaiKhoanThanhVien ||--o{ ThongBao : "được nhắc"
     ChiNhanh ||--o{ NhanVien : "có"
     NhanVien ||--o{ LichSuDieuDong : "từng làm tại"
     ChiNhanh ||--o{ ChiNhanh_DichVu : "định giá"
@@ -29,6 +30,7 @@ erDiagram
 | `ThuCung` | Hồ sơ thú cưng | `ID_TaiKhoan`: chủ; `ID_Giong`: giống, từ đó suy ra loài |
 | `CapDoThanhVien` | Hạng thành viên | `MucChiTieuToiThieu`: mức đạt hạng; `MucChiTieuGiuHang`: mức giữ hạng mỗi năm |
 | `TongChiTieuNam` | Chi tiêu của khách theo năm | `TongTienNamNay`: dùng để xét lên hạng và giữ hạng; `TongTienNamTruoc`: chưa được dùng |
+| `ThongBao` | Lời nhắc giữ hạng | `Dot`: giữa năm hoặc cuối năm, mỗi khách một dòng cho mỗi đợt; `SoTienConThieu`: số tiền lúc nhắc; `NgayDoc`: trống là chưa đọc |
 | `ChiNhanh_DichVu` | Giá của một dịch vụ tại một chi nhánh | Phiếu khám và phiếu tiêm trỏ vào bảng này, không trỏ vào `DichVu` |
 | `HoaDon` | Một lần giao dịch | `TongTien`: do trigger tính; `KhuyenMai`: chưa được dùng; không có trạng thái thanh toán |
 | `PhieuKham` | Một lượt khám của một thú cưng | `NgayDangKy`: giờ hẹn nếu đặt online, giờ tạo nếu tại quầy; `TrangThai`: xem BR-03 |
@@ -38,6 +40,12 @@ erDiagram
 | `NhanVien`, `LichSuDieuDong` | Nhân viên và các chi nhánh đã làm | `NhanVien.ID_ChiNhanh`: chi nhánh hiện tại |
 
 Các bảng còn lại là danh mục (`ChiNhanh`, `DichVu`, `SanPham`, `Loai_SanPham`, `Loai`, `Giong`, `Loai_Vacxin`, `ChucVu`, `HinhThucThanhToan`) và bảng `DanhGia`.
+
+## Dữ liệu mẫu về hạng thành viên
+
+Hạng trong dữ liệu gốc được sinh ngẫu nhiên, không khớp với chi tiêu. `setup-loyalty-sample.js` thay bằng 300 khách có hạng (75 VIP, 225 Thân thiết), mỗi người có một đơn năm trước và một đơn năm nay để giải thích hạng đó. Các khách còn lại ở hạng Cơ bản.
+
+Trong 300 khách, 290 người đủ mốc giữ hạng. 10 người còn thiếu để làm ví dụ: 3 VIP sẽ xuống Thân thiết, 1 VIP và 6 Thân thiết sẽ xuống Cơ bản. Cả 10 đều nằm trong danh sách chọn ở trang khách hàng. Đơn mẫu tính theo năm chạy lệnh, nên sang năm mới cần chạy lại `npm run setup`.
 
 ## Định nghĩa số liệu báo cáo
 

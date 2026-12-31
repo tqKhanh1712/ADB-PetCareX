@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { API_URL } from '../../config.js'
+import MembershipCard from '../../components/MembershipCard'
 
 
 function CustomerDashboard() {
@@ -149,6 +150,8 @@ function CustomerDashboard() {
                                     </div>
                                 </div>
                             )}
+
+                            {selectedCustomer && <MembershipCard key={selectedCustomer.ID_TaiKhoan} customerId={selectedCustomer.ID_TaiKhoan} />}
 
                             {/* Quick Actions */}
                             <div className="stats-grid" style={{ marginBottom: 'var(--spacing-xl)' }}>

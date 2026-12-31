@@ -1,6 +1,6 @@
 # Tài liệu phân tích nghiệp vụ PetCareX
 
-> **English summary.** Business analysis of a pet clinic chain system with four user groups. It covers the business context, 25 functional requirements with their real implementation status, 15 business rules, 3 use cases, two BPMN 2.0 processes, a data dictionary, report definitions, 14 acceptance test cases and a gap analysis. Checking the rules against the running database exposed 8 defects, now fixed, and 14 open gaps.
+> **English summary.** Business analysis of a pet clinic chain system with four user groups. It covers the business context, 27 functional requirements with their real implementation status, 16 business rules, 3 use cases, two BPMN 2.0 processes, a data dictionary, report definitions, 16 acceptance test cases and a gap analysis. Checking the rules against the running database exposed 9 defects, now fixed, and 14 open gaps.
 
 | Tài liệu | Trả lời câu hỏi |
 |---|---|

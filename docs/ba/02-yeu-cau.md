@@ -14,6 +14,8 @@ Mức ưu tiên theo MoSCoW: **M** phải có, **S** nên có, **C** có thì t�
 | FR-03 | Đặt lịch khám online | M | Đủ |
 | FR-04 | Xem bác sĩ đang làm ở chi nhánh nào | S | Đủ |
 | FR-05 | Đánh giá chi nhánh | C | Database |
+| FR-26 | Xem hạng, tiến độ giữ hạng và tiến độ lên hạng tiếp theo | S | Đủ |
+| FR-27 | Nhận lời nhắc khi chưa đủ mốc giữ hạng | S | Đủ |
 | **Lễ tân, bán hàng** | | | |
 | FR-06 | Tìm khách theo tên hoặc số điện thoại | M | Đủ |
 | FR-07 | Đăng ký khách hàng mới | M | Đủ |
@@ -38,7 +40,7 @@ Mức ưu tiên theo MoSCoW: **M** phải có, **S** nên có, **C** có thì t�
 | FR-24 | Top dịch vụ và cơ cấu hạng thành viên | C | API |
 | FR-25 | Quản lý nhân viên, điều chuyển, nhập kho | S | Database |
 
-Trong 25 yêu cầu có 18 yêu cầu dùng được đầy đủ từ giao diện. Kịch bản tiêm phòng và bán thêm (FR-10 đến FR-12) là phần lớn nhất chưa có màn hình.
+Trong 27 yêu cầu có 20 yêu cầu dùng được đầy đủ từ giao diện. Kịch bản tiêm phòng và bán thêm (FR-10 đến FR-12) là phần lớn nhất chưa có màn hình.
 
 ## Quy tắc nghiệp vụ
 
@@ -59,6 +61,7 @@ Trong 25 yêu cầu có 18 yêu cầu dùng được đầy đủ từ giao di�
 | BR-13 | Một số điện thoại chỉ đăng ký một tài khoản | `sp_DangKiHoiVien` |
 | BR-14 | Điểm đánh giá từ 1 đến 5; mỗi khách có một đánh giá cho mỗi chi nhánh, gửi lại thì thay bản cũ | `sp_GuiDanhGia` |
 | BR-15 | Giữ hạng: hết năm, khách phải đủ mốc giữ hạng của năm đó, nếu không sẽ tụt xuống hạng cao nhất mà mình còn đủ mốc giữ | `sp_XetGiuHang`, tự chạy lúc 00:05 ngày 1/1 |
+| BR-16 | Nhắc giữ hạng tối đa hai lần mỗi năm, ngày 1/7 và 1/12; chỉ nhắc khách chưa đủ mốc giữ hạng. Khách bấm "Đã hiểu" hoặc mua đủ mốc thì lời nhắc ẩn đi | `sp_NhacGiuHang`, khóa duy nhất trên `ThongBao` |
 
 ### Hạng thành viên (BR-07, BR-08, BR-15)
 
@@ -79,6 +82,8 @@ Trong 25 yêu cầu có 18 yêu cầu dùng được đầy đủ từ giao di�
 | VIP | 2.999.999 | Cơ bản |
 | Thân thiết | 3.000.000 | Thân thiết |
 | Thân thiết | 2.999.999 | Cơ bản |
+
+**Vì sao chỉ nhắc hai lần.** Khách thấy mình sắp mất hạng có lý do để mua thêm, nhưng nhắc nhiều sẽ gây khó chịu. Lần giữa năm để khách còn nhiều thời gian, lần đầu tháng 12 để khách kịp mua thêm. Ngoài hai lần này, khách tự xem thanh tiến độ khi muốn. Hiệu quả của lời nhắc là giả định, chưa được đo. Khi có người dùng thật, nên so tỷ lệ giữ hạng giữa nhóm được nhắc và nhóm không được nhắc.
 
 Nếu việc xét bị chạy muộn, khách đã đạt lại mốc của hạng trong năm mới vẫn được giữ hạng. Chạy lại nhiều lần cho cùng kết quả.
 

@@ -37,7 +37,7 @@ const endpoints = [
     '/api/chinhanh', '/api/thucung', '/api/khachhang', '/api/hoadon', '/api/dichvu',
     '/api/khachhang/KH00000001', '/api/hoadon/HD00000001',
     '/api/customer/list', '/api/customer/products', '/api/customer/categories', '/api/customer/services',
-    '/api/customer/doctor-schedules', '/api/customer/pets/KH00000001', '/api/customer/exam-history/TC00039124',
+    '/api/customer/doctor-schedules', '/api/customer/membership/KH00000001', '/api/customer/pets/KH00000001', '/api/customer/exam-history/TC00039124',
     '/api/doctor/list', '/api/doctor/pending-exams', '/api/doctor/medicine?query=a', '/api/doctor/medical-records/TC00039124',
     '/api/doctor/schedule?doctorId=NV00000123&date=2025-01-01',
     '/api/staff/lookup?query=0995478832', '/api/staff/by-branch/CN001',
@@ -221,9 +221,50 @@ rule('BR-15: a tier is kept only with enough spending in the finished year', asy
     }
 });
 
-test('the tier review runs every new year', async () => {
-    const [[event]] = await db.pool.query(`SELECT INTERVAL_VALUE AS n, INTERVAL_FIELD AS unit, STATUS AS status,
-        DATE_FORMAT(STARTS, '%m-%d %H:%i') AS at FROM information_schema.EVENTS
-        WHERE EVENT_SCHEMA = DATABASE() AND EVENT_NAME = 'ev_XetGiuHang'`);
-    assert.deepEqual({ ...event }, { n: '1', unit: 'YEAR', status: 'ENABLED', at: '01-01 00:05' });
+rule('BR-16: members short of the threshold are reminded once per period', async (query) => {
+    const members = await query('SELECT ID_TaiKhoan AS id FROM TaiKhoanThanhVien LIMIT 3');
+    const [short, safe, basic] = members.map((m) => m.id);
+    for (const [id, tier, spent] of [[short, 'CD003', 6000000], [safe, 'CD003', 8000000], [basic, 'CD001', 0]]) {
+        await query('DELETE FROM ThongBao WHERE ID_TaiKhoan = ?', [id]);
+        await query('DELETE FROM TongChiTieuNam WHERE ID_TaiKhoan = ?', [id]);
+        await query('UPDATE TaiKhoanThanhVien SET ID_CapDo = ? WHERE ID_TaiKhoan = ?', [tier, id]);
+        await query('INSERT INTO TongChiTieuNam (ID_TaiKhoan, Nam, TongTienNamNay) VALUES (?, YEAR(CURDATE()), ?)', [id, spent]);
+    }
+    for (const period of ['GIUA_NAM', 'GIUA_NAM', 'CUOI_NAM', 'CUOI_NAM']) await query('CALL sp_NhacGiuHang(?)', [period]);
+    const rows = await query('SELECT ID_TaiKhoan AS id, Dot AS period, SoTienConThieu AS missing FROM ThongBao WHERE ID_TaiKhoan IN (?) ORDER BY ID_ThongBao', [[short, safe, basic]]);
+    assert.deepEqual(rows.map((r) => ({ ...r })), [
+        { id: short, period: 'GIUA_NAM', missing: 2000000 }, { id: short, period: 'CUOI_NAM', missing: 2000000 }
+    ]);
+});
+
+test('membership progress, and a reminder that disappears once read', async () => {
+    const [[row]] = await db.pool.query(`SELECT TK.ID_TaiKhoan AS id FROM TaiKhoanThanhVien TK
+        WHERE TK.ID_CapDo = 'CD001' AND NOT EXISTS (SELECT 1 FROM TongChiTieuNam N WHERE N.ID_TaiKhoan = TK.ID_TaiKhoan AND N.Nam = YEAR(CURDATE())) LIMIT 1`);
+    const url = `/api/customer/membership/${row.id}`;
+    try {
+        await db.pool.query("UPDATE TaiKhoanThanhVien SET ID_CapDo = 'CD002' WHERE ID_TaiKhoan = ?", [row.id]);
+        const [{ insertId }] = await db.pool.query(
+            "INSERT INTO ThongBao (ID_TaiKhoan, Nam, Dot, SoTienConThieu) VALUES (?, YEAR(CURDATE()), 'GIUA_NAM', 3000000)", [row.id]);
+        const { data } = (await get(url)).body;
+        assert.deepEqual([data.Hang, data.ConThieuGiuHang, data.HangNamSau], ['Thân thiết', 3000000, 'Cơ bản']);
+        assert.deepEqual(data.HangTiepTheo, { Hang: 'VIP', Moc: 12000000, ConThieu: 12000000 });
+        assert.equal(data.LoiNhac.ID_ThongBao, insertId);
+
+        const read = await fetch(`http://127.0.0.1:${PORT}${url}/reminders/${insertId}/read`, { method: 'POST' });
+        assert.equal(read.status, 200);
+        assert.equal((await get(url)).body.data.LoiNhac, null);
+    } finally {
+        await db.pool.query('DELETE FROM ThongBao WHERE ID_TaiKhoan = ?', [row.id]);
+        await db.pool.query("UPDATE TaiKhoanThanhVien SET ID_CapDo = 'CD001' WHERE ID_TaiKhoan = ?", [row.id]);
+    }
+});
+
+test('yearly jobs: reminders in July and December, review on 1 January', async () => {
+    const [events] = await db.pool.query(`SELECT EVENT_NAME AS name, CONCAT(INTERVAL_VALUE, ' ', INTERVAL_FIELD) AS every,
+        STATUS AS status, DATE_FORMAT(STARTS, '%m-%d %H:%i') AS at
+        FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() ORDER BY at`);
+    const job = (name, at) => ({ name, every: '1 YEAR', status: 'ENABLED', at });
+    assert.deepEqual(events.map((e) => ({ ...e })), [
+        job('ev_XetGiuHang', '01-01 00:05'), job('ev_NhacGiuHang_GiuaNam', '07-01 08:00'), job('ev_NhacGiuHang_CuoiNam', '12-01 08:00')
+    ]);
 });

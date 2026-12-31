@@ -5,6 +5,7 @@ const db = createConnection();
 // 2. CODE SQL ĐÃ ĐƯỢC CHUYỂN ĐỔI SANG MYSQL
 const sql = `
     -- Xóa bảng cũ nếu có để tránh lỗi trùng lặp (Chạy theo thứ tự ngược của khóa ngoại)
+    DROP TABLE IF EXISTS ThongBao;
     DROP TABLE IF EXISTS DichVu_MuaHang;
     DROP TABLE IF EXISTS DichVu_TiemPhong;
     DROP TABLE IF EXISTS KetQuaKham;
@@ -162,6 +163,19 @@ const sql = `
         TongTienNamTruoc float DEFAULT 0,
         TongTienNamNay float DEFAULT 0,
         PRIMARY KEY (ID_TaiKhoan, Nam),
+        FOREIGN KEY (ID_TaiKhoan) REFERENCES TaiKhoanThanhVien(ID_TaiKhoan)
+    );
+
+    -- Nhắc giữ hạng. Khóa duy nhất bảo đảm mỗi khách chỉ được nhắc một lần trong mỗi đợt.
+    CREATE TABLE ThongBao (
+        ID_ThongBao int AUTO_INCREMENT PRIMARY KEY,
+        ID_TaiKhoan char(10) NOT NULL,
+        Nam int NOT NULL,
+        Dot varchar(10) NOT NULL CHECK (Dot IN ('GIUA_NAM', 'CUOI_NAM')),
+        SoTienConThieu float NOT NULL,
+        NgayTao datetime DEFAULT CURRENT_TIMESTAMP,
+        NgayDoc datetime,
+        UNIQUE (ID_TaiKhoan, Nam, Dot),
         FOREIGN KEY (ID_TaiKhoan) REFERENCES TaiKhoanThanhVien(ID_TaiKhoan)
     );
 

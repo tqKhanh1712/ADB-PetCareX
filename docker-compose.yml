@@ -3,7 +3,8 @@ name: petcarex
 services:
   mysql:
     image: mysql:8.0
-    command: --log-bin-trust-function-creators=1 --innodb-buffer-pool-size=512M
+    # Vietnam time: yearly jobs and "appointment must be in the future" depend on the server clock.
+    command: --log-bin-trust-function-creators=1 --innodb-buffer-pool-size=512M --default-time-zone=+07:00
     environment:
       MYSQL_ROOT_PASSWORD: root_local
     ports:

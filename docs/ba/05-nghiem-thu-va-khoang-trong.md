@@ -13,13 +13,13 @@ Test nằm ở [`api.test.js`](../../src/backend/test/api.test.js), chạy trên
 | BR-05 Tổng hóa đơn | Phiếu khám | BR-12 Điều chuyển | – |
 | BR-06 Điểm | ✔ | BR-13 Số điện thoại | – |
 | BR-07 Đạt hạng | ✔ | BR-14 Đánh giá | – |
-| BR-15 Giữ hạng cuối năm | ✔ | | |
+| BR-15 Giữ hạng cuối năm | ✔ | BR-16 Nhắc giữ hạng | ✔ |
 
-Ngoài ra, 27 endpoint đọc dữ liệu và doanh thu theo ngày, tháng, quý, năm đều có test.
+Ngoài ra, 28 endpoint đọc dữ liệu và doanh thu theo ngày, tháng, quý, năm đều có test.
 
 ## Kịch bản nghiệm thu (UAT)
 
-Ngày 31/12/2026, cả 14 ca đều **đạt** khi chạy tự động bằng trình duyệt trên database cục bộ. Ca ghi rõ "gọi API" hoặc "stored procedure" không đi qua giao diện. **Chưa có người dùng nghiệm thu.**
+Ngày 31/12/2026, cả 16 ca đều **đạt** khi chạy tự động bằng trình duyệt trên database cục bộ. Ca ghi rõ "gọi API" hoặc "stored procedure" không đi qua giao diện. **Chưa có người dùng nghiệm thu.**
 
 | Mã | Kịch bản | Kết quả mong đợi | Kết quả thực tế | Yêu cầu |
 |---|---|---|---|---|
@@ -37,6 +37,8 @@ Ngày 31/12/2026, cả 14 ca đều **đạt** khi chạy tự động bằng tr
 | UAT-12 | So doanh thu tháng hiện tại với tổng các hóa đơn trong tháng | Hai số bằng nhau | Khớp: 621.000 đồng trên 4 hóa đơn | FR-20 |
 | UAT-13 | Xem xếp hạng bác sĩ, tăng lương 10% cho người đứng đầu | Lương mới bằng 110% lương cũ | Lương 8.000.000 thành 8.800.000 đồng | FR-22, FR-23 |
 | UAT-14 | Bán quá số lượng tồn kho (gọi stored procedure) | Từ chối, tồn kho không đổi | Từ chối: "Số Lượng sản phẩm tồn kho không đủ"; tồn kho giữ nguyên | FR-12 |
+| UAT-15 | Khách VIP còn thiếu mốc mở trang chính, bấm "Đã hiểu", mở lại trang | Thấy số tiền còn thiếu, hạn chót và hạng sẽ xuống; lời nhắc không hiện lại | Lời nhắc không hiện lại, thanh tiến độ vẫn còn | FR-26, FR-27 |
+| UAT-16 | Khách Thân thiết còn thiếu mốc dùng thêm dịch vụ cho đủ, không bấm "Đã hiểu" | Lời nhắc tự ẩn, thanh tiến độ báo đã đủ | Chi tiêu từ 1.695.000 đồng lên đủ mốc; lời nhắc tự ẩn | FR-26, FR-27 |
 
 ## Lỗi đã sửa nhờ đối chiếu quy tắc
 
@@ -49,9 +51,10 @@ Ngày 31/12/2026, cả 14 ca đều **đạt** khi chạy tự động bằng tr
 | Lễ tân ghi được kết quả khám | Sai trách nhiệm chuyên môn | Thử ngoại lệ của UC-03 |
 | Không ghi được phiếu tiêm nào, vì hệ thống tìm dịch vụ tên "Tiêm Phòng" không có trong danh mục | Kịch bản 4 dừng ở bước đầu | Chạy từng bước của kịch bản |
 | Tổng hợp tháng của giám đốc gồm cả ngày cuối tháng trước; giờ hẹn gợi ý là 2 giờ sáng thay vì 9 giờ, do lệch múi giờ | Số liệu tháng sai; khách dễ đặt nhầm giờ | Đối chiếu kỳ báo cáo với định nghĩa số liệu |
+| Database chạy theo giờ UTC nên đặt được lịch vào giờ đã qua tới 7 tiếng | Lịch hẹn không thể thực hiện | Đối chiếu BR-01 với giờ Việt Nam khi thiết kế các đợt nhắc |
 | Bán được số lượng âm, tổng hóa đơn âm | Sai tồn kho và doanh thu | Thử giá trị biên của BR-11 |
 
-Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên trình duyệt. Các lỗi còn lại có test tự động.
+Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên trình duyệt; giờ database được kiểm tra bằng tay. Các lỗi còn lại có test tự động.
 
 ## Khoảng trống
 
@@ -63,7 +66,7 @@ Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên
 | GAP-04 | 1 | Giảm giá gói không trừ vào hóa đơn; ghi gói mới thì phần trăm giảm bằng 0; không đổi được mũi lẻ thành gói | Khách không nhận được ưu đãi đã hứa | Chốt cách tính giá gói, sau đó sửa cách tính tổng tiền |
 | GAP-05 | 2 | Không giới hạn số lịch mỗi khung giờ, không kiểm tra giờ mở cửa | Hai lịch trùng giờ, hoặc hẹn lúc 3 giờ sáng | Khai báo sức chứa mỗi khung giờ theo chi nhánh |
 | GAP-06 | 2 | Điều chuyển nhân viên làm doanh thu cũ chuyển sang chi nhánh mới | Báo cáo quá khứ thay đổi | Lưu chi nhánh trên hóa đơn |
-| GAP-07 | 2 | Khách chưa xem được còn thiếu bao nhiêu để giữ hạng và không được báo trước. Nếu database dừng đúng lúc xét, phải gọi `sp_XetGiuHang` bằng tay | Khách bất ngờ khi tụt hạng | Hiện tiến độ trên trang khách hàng, nhắc trước khi hết năm |
+| GAP-07 | 2 | Lời nhắc giữ hạng chỉ hiện trong ứng dụng. Nếu database dừng đúng lúc xét hoặc nhắc, phải gọi procedure bằng tay | Khách không mở ứng dụng thì không biết | Gửi thêm qua email hoặc Zalo, vẫn giữ giới hạn hai lần mỗi năm; kiểm tra tác vụ bị lỡ |
 | GAP-08 | 2 | Dòng hàng không lưu giá lúc bán | Đổi giá làm sai hóa đơn và doanh thu cũ | Lưu đơn giá vào từng dòng |
 | GAP-09 | 2 | Chỉnh lương không giới hạn mức, không lưu người sửa | Không truy được sai sót | Giới hạn phần trăm, lưu lịch sử |
 | GAP-10 | 3 | Đơn thuốc là văn bản tự do, không trừ kho | Tồn kho thuốc không khớp | Lưu đơn thuốc theo từng sản phẩm |
@@ -75,4 +78,4 @@ Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên
 **Câu hỏi cần giám đốc trả lời trước khi làm tiếp**
 1. Khách đặt lịch rồi không đến thì xử lý hóa đơn thế nào?
 2. Gói 6 và 12 mũi có giá bằng bao nhiêu lần một mũi lẻ? Khách trả một lần hay từng mũi?
-3. Báo cho khách trước bao lâu khi sắp tụt hạng?
+3. Có gửi lời nhắc giữ hạng ra ngoài ứng dụng không, qua kênh nào?

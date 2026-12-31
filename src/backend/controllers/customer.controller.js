@@ -104,7 +104,7 @@ exports.getCustomerList = async (req, res) => {
              FROM TaiKhoanThanhVien TK
              LEFT JOIN ThuCung TC ON TK.ID_TaiKhoan = TC.ID_TaiKhoan
              GROUP BY TK.ID_TaiKhoan, TK.HoTen, TK.Phone, TK.Email
-             ORDER BY TK.HoTen
+             ORDER BY TK.HoTen, TK.ID_TaiKhoan
              LIMIT 20`,
             [],
             'Customer.list'
@@ -246,3 +246,70 @@ exports.getDoctorSchedules = async (req, res) => {
     }
 };
 
+// 9. Hạng thành viên, tiến độ trong năm và lời nhắc giữ hạng chưa đọc
+exports.getMembership = async (req, res) => {
+    try {
+        const { customerId } = req.params;
+        const [[member]] = await db.executeQuery(
+            `SELECT CD.TenCapDo AS Hang, TK.SoDiem, YEAR(CURDATE()) AS Nam,
+                    IFNULL(CT.TongTienNamNay, 0) AS ChiTieu,
+                    CD.MucChiTieuGiuHang AS MocGiuHang, CD.MucChiTieuToiThieu AS MocHang,
+                    XacDinhHang(IFNULL(CT.TongTienNamNay, 0), TK.ID_TaiKhoan) AS HangNamSau
+             FROM TaiKhoanThanhVien TK
+             JOIN CapDoThanhVien CD ON CD.ID_CapDo = TK.ID_CapDo
+             LEFT JOIN TongChiTieuNam CT ON CT.ID_TaiKhoan = TK.ID_TaiKhoan AND CT.Nam = YEAR(CURDATE())
+             WHERE TK.ID_TaiKhoan = ?`,
+            [customerId],
+            'Customer.membership'
+        );
+        if (!member) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy khách hàng' });
+        }
+
+        const [[next]] = await db.executeQuery(
+            `SELECT TenCapDo AS Hang, MucChiTieuToiThieu AS Moc FROM CapDoThanhVien
+             WHERE MucChiTieuToiThieu > ? ORDER BY MucChiTieuToiThieu LIMIT 1`,
+            [member.MocHang],
+            'Customer.nextTier'
+        );
+        const missing = Math.max(0, member.MocGiuHang - member.ChiTieu);
+        // Khách đã mua đủ sau khi được nhắc thì không cần thấy lời nhắc nữa.
+        const [[reminder]] = missing === 0 ? [[]] : await db.executeQuery(
+            `SELECT ID_ThongBao, Dot, NgayTao FROM ThongBao
+             WHERE ID_TaiKhoan = ? AND Nam = YEAR(CURDATE()) AND NgayDoc IS NULL
+             ORDER BY ID_ThongBao DESC LIMIT 1`,
+            [customerId],
+            'Customer.tierReminder'
+        );
+
+        res.json({
+            success: true,
+            data: {
+                ...member,
+                ConThieuGiuHang: missing,
+                HangTiepTheo: next ? { ...next, ConThieu: Math.max(0, next.Moc - member.ChiTieu) } : null,
+                LoiNhac: reminder || null
+            }
+        });
+    } catch (error) {
+        console.error('❌ [Customer.membership] Error:', error);
+        res.status(500).json({ success: false, message: 'Lỗi khi lấy hạng thành viên', error: error.message });
+    }
+};
+
+// 10. Đánh dấu đã đọc: cả lời nhắc cũ hơn trong năm, để không hiện lại lần lượt
+exports.markReminderRead = async (req, res) => {
+    try {
+        const { customerId, reminderId } = req.params;
+        await db.executeQuery(
+            `UPDATE ThongBao SET NgayDoc = NOW()
+             WHERE ID_TaiKhoan = ? AND ID_ThongBao <= ? AND NgayDoc IS NULL`,
+            [customerId, reminderId],
+            'Customer.readReminder'
+        );
+        res.json({ success: true });
+    } catch (error) {
+        console.error('❌ [Customer.readReminder] Error:', error);
+        res.status(500).json({ success: false, message: 'Lỗi khi lưu trạng thái lời nhắc', error: error.message });
+    }
+};

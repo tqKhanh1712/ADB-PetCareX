@@ -22,6 +22,9 @@ const sqlCommands = [
     "DROP PROCEDURE IF EXISTS sp_NhapThemHangVaoKho",
     "DROP EVENT IF EXISTS ev_XetGiuHang",
     "DROP PROCEDURE IF EXISTS sp_XetGiuHang",
+    "DROP EVENT IF EXISTS ev_NhacGiuHang_GiuaNam",
+    "DROP EVENT IF EXISTS ev_NhacGiuHang_CuoiNam",
+    "DROP PROCEDURE IF EXISTS sp_NhacGiuHang",
 
     // =============================================
     // BẮT ĐẦU TẠO PROCEDURE (FULL LIST)
@@ -444,7 +447,27 @@ const sqlCommands = [
     // 19. Tự chạy lúc 00:05 ngày 1/1 hằng năm, xét cho năm vừa hết.
     `CREATE EVENT ev_XetGiuHang
      ON SCHEDULE EVERY 1 YEAR STARTS (MAKEDATE(YEAR(CURDATE()) + 1, 1) + INTERVAL 5 MINUTE)
-     DO CALL sp_XetGiuHang(YEAR(CURDATE()) - 1)`
+     DO CALL sp_XetGiuHang(YEAR(CURDATE()) - 1)`,
+
+    // 20. sp_NhacGiuHang: nhắc khách chưa đủ mốc giữ hạng của năm nay.
+    // Khách đã đủ mốc và khách hạng Cơ bản không bị làm phiền. Gọi lại không tạo thêm thông báo.
+    `CREATE PROCEDURE sp_NhacGiuHang(IN p_Dot varchar(10))
+    BEGIN
+        INSERT INTO ThongBao (ID_TaiKhoan, Nam, Dot, SoTienConThieu)
+        SELECT TK.ID_TaiKhoan, YEAR(CURDATE()), p_Dot, CD.MucChiTieuGiuHang - IFNULL(CT.TongTienNamNay, 0)
+        FROM TaiKhoanThanhVien TK
+        JOIN CapDoThanhVien CD ON CD.ID_CapDo = TK.ID_CapDo
+        LEFT JOIN TongChiTieuNam CT ON CT.ID_TaiKhoan = TK.ID_TaiKhoan AND CT.Nam = YEAR(CURDATE())
+        WHERE IFNULL(CT.TongTienNamNay, 0) < CD.MucChiTieuGiuHang
+        ON DUPLICATE KEY UPDATE ThongBao.ID_TaiKhoan = ThongBao.ID_TaiKhoan;
+    END`,
+
+    // 21. Hai đợt nhắc mỗi năm: 8 giờ sáng ngày 1/7 và ngày 1/12.
+    ...[['GiuaNam', 'GIUA_NAM', 7], ['CuoiNam', 'CUOI_NAM', 12]].map(([name, period, month]) =>
+        `CREATE EVENT ev_NhacGiuHang_${name}
+         ON SCHEDULE EVERY 1 YEAR
+         STARTS (MAKEDATE(YEAR(CURDATE()) + (MONTH(CURDATE()) >= ${month}), 1) + INTERVAL ${month - 1} MONTH + INTERVAL 8 HOUR)
+         DO CALL sp_NhacGiuHang('${period}')`)
 ];
 
 async function runCommands() {

@@ -5,7 +5,8 @@ const { spawn } = require('child_process');
 const steps = [
     ['setup-tables.js'], ['setup-seed.js'], ['import.js'],
     ['setup-functions.js'], ['setup-procedures.js'], ['setup-procedures-extended.js'],
-    ['setup-totals.js'], ['setup-triggers.js']
+    ['setup-loyalty-sample.js', 'purchases'], ['setup-totals.js'], ['setup-triggers.js'],
+    ['setup-loyalty-sample.js', 'reminders']
 ];
 
 const run = (profile, [script, ...args]) => new Promise((resolve, reject) => {

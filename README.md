@@ -24,13 +24,13 @@ What the numbers show:
 - **The way a condition is written matters.** `MONTH(date) = 6 AND YEAR(date) = 2025` cannot use the date index. The branch revenue and doctor performance reports now use a date range instead.
 - **`LIKE '%...%'` cannot use a normal index,** because the start of the value is unknown.
 
-Method and query plans: [docs/benchmark.md](docs/benchmark.md).
+Method and query plans: [docs/benchmark.md](docs/benchmark.md). Measured before the setup script added 600 sample invoices for membership tiers.
 
 ## Features
 
 | Portal | Functions |
 | --- | --- |
-| Customer | Online booking, exam history, doctor schedules, product search |
+| Customer | Membership tier progress and reminders, online booking, exam history, doctor schedules, product search |
 | Staff | Customer lookup and registration, walk-in booking, invoice lookup |
 | Doctor | Exam queue, exam results, medical records, medicine search |
 | Manager | Revenue by branch and product, doctor performance, salary adjustment |
@@ -45,7 +45,7 @@ Vaccinations, product sales and staff transfers exist as stored procedures but h
 
 [docs/ba](docs/ba/README.md) (Vietnamese, English summary) covers requirements with their real status, business rules, use cases, two BPMN 2.0 processes, a data dictionary, report definitions, UAT cases and a gap analysis. It was written after the system was built.
 
-Checking the rules against the running database exposed 8 defects, now fixed. For example, a VIP member lost the tier with the first small purchase of the year, and walk-in customers earned no loyalty points.
+Checking the rules against the running database exposed 9 defects, now fixed. For example, a VIP member lost the tier with the first small purchase of the year, and walk-in customers earned no loyalty points.
 
 ## Run it locally
 
