@@ -1,31 +1,6 @@
-// 1. Khai báo thư viện
-const mysql = require('mysql2');
+const { createConnection } = require('./lib/db');
 
-// 2. Cấu hình kết nối (Từ .env)
-const path = require('path');
-const dotenv = require('dotenv');
-const ENV_PROFILE = process.env.ENV_PROFILE; // 'index' | 'non-index'
-const EXPLICIT_ENV = process.env.ENV_FILE;
-let envPath;
-if (EXPLICIT_ENV && EXPLICIT_ENV.length > 0) {
-    envPath = path.isAbsolute(EXPLICIT_ENV) ? EXPLICIT_ENV : path.join(__dirname, EXPLICIT_ENV);
-} else if (ENV_PROFILE === 'index') {
-    envPath = path.join(__dirname, 'index.env');
-} else if (ENV_PROFILE === 'non-index') {
-    envPath = path.join(__dirname, 'non-index.env');
-} else {
-    envPath = path.join(__dirname, '.env');
-}
-dotenv.config({ path: envPath });
-
-const db = mysql.createConnection({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    multipleStatements: true
-});
+const db = createConnection();
 
 // 2. CODE SQL ĐÃ ĐƯỢC CHUYỂN ĐỔI SANG MYSQL
 const sql = `
@@ -271,6 +246,7 @@ const sql = `
 console.log('⏳ Đang tạo bảng và nhập dữ liệu...');
 db.query(sql, (err, results) => {
     if (err) {
+        process.exitCode = 1;
         console.error('❌ Lỗi SQL:', err.message);
     } else {
         console.log('✅ Đã tạo Database và nhập dữ liệu thành công!');

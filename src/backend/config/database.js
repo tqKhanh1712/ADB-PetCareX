@@ -14,11 +14,11 @@ if (EXPLICIT_ENV && EXPLICIT_ENV.length > 0) {
         ? EXPLICIT_ENV
         : path.join(__dirname, '..', EXPLICIT_ENV);
 } else if (ENV_PROFILE === 'index') {
-    // Use connect/index.env when profiling indexed DB
-    envPath = path.join(__dirname, '..', 'connect', 'index.env');
+    // Use src/connect/index.env when profiling indexed DB
+    envPath = path.join(__dirname, '..', '..', 'connect', 'index.env');
 } else if (ENV_PROFILE === 'non-index') {
-    // Use connect/non-index.env when profiling non-indexed DB
-    envPath = path.join(__dirname, '..', 'connect', 'non-index.env');
+    // Use src/connect/non-index.env when profiling non-indexed DB
+    envPath = path.join(__dirname, '..', '..', 'connect', 'non-index.env');
 } else {
     // Default: backend/.env
     envPath = path.join(__dirname, '..', '.env');

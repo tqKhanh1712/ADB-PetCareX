@@ -1,0 +1,21 @@
+# Local development only. Both databases share one server, so the comparison runs on equal hardware.
+name: petcarex
+services:
+  mysql:
+    image: mysql:8.0
+    command: --log-bin-trust-function-creators=1 --innodb-buffer-pool-size=512M
+    environment:
+      MYSQL_ROOT_PASSWORD: root_local
+    ports:
+      - "127.0.0.1:3316:3306"
+    volumes:
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # TCP, because the temporary init server only listens on the socket.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-upetcarex", "-ppetcarex_local"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+volumes:
+  mysql_data:
