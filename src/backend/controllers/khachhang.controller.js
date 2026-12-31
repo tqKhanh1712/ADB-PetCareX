@@ -67,12 +67,9 @@ exports.getKhachHangById = async (req, res) => {
                 TKTN.HoTen,
                 TKTN.Phone,
                 TKTN.Email,
-                TKTN.DiaChi,
                 TKTN.NgaySinh,
-                TKTN.DiemTichLuy, -- Quan trọng để tính toán logic
-                TKTN.NgayDangKy,
-                CDT.TenCapDo,
-                CDT.MucChietKhau
+                TKTN.SoDiem AS DiemTichLuy,
+                CDT.TenCapDo
             FROM TaiKhoanThanhVien TKTN
             LEFT JOIN CapDoThanhVien CDT ON TKTN.ID_CapDo = CDT.ID_CapDo
             WHERE TKTN.ID_TaiKhoan = ?

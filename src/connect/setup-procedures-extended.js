@@ -1,29 +1,6 @@
-const mysql = require('mysql2');
-const path = require('path');
-const dotenv = require('dotenv');
-const ENV_PROFILE = process.env.ENV_PROFILE; // 'index' | 'non-index'
-const EXPLICIT_ENV = process.env.ENV_FILE;
-let envPath;
-if (EXPLICIT_ENV && EXPLICIT_ENV.length > 0) {
-    envPath = path.isAbsolute(EXPLICIT_ENV) ? EXPLICIT_ENV : path.join(__dirname, EXPLICIT_ENV);
-} else if (ENV_PROFILE === 'index') {
-    envPath = path.join(__dirname, 'index.env');
-} else if (ENV_PROFILE === 'non-index') {
-    envPath = path.join(__dirname, 'non-index.env');
-} else {
-    envPath = path.join(__dirname, '.env');
-}
-dotenv.config({ path: envPath });
+const { createConnection } = require('./lib/db');
 
-// 1. CẤU HÌNH KẾT NỐI (Từ .env)
-const db = mysql.createConnection({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    multipleStatements: true
-});
+const db = createConnection();
 
 const sqlCommands = [
     // --- XÓA CÁC PROCEDURE CŨ ĐỂ TRÁNH LỖI TRÙNG LẶP ---
@@ -67,6 +44,21 @@ const sqlCommands = [
         IN p_ID_ChiNhanh CHAR(10)
     )
     BEGIN
+        -- Half-open date range [v_Tu, v_Den) so the index on NgayLap can be used.
+        DECLARE v_Tu DATE;
+        DECLARE v_Den DATE;
+        CASE p_LoaiBaoCao
+            WHEN 'NGAY' THEN SET v_Tu = p_NgayInput, v_Den = p_NgayInput + INTERVAL 1 DAY;
+            WHEN 'THANG' THEN
+                SET v_Tu = MAKEDATE(p_Nam, 1) + INTERVAL (p_Thang - 1) MONTH;
+                SET v_Den = v_Tu + INTERVAL 1 MONTH;
+            WHEN 'QUY' THEN
+                SET v_Tu = MAKEDATE(p_Nam, 1) + INTERVAL (p_Quy - 1) QUARTER;
+                SET v_Den = v_Tu + INTERVAL 1 QUARTER;
+            WHEN 'NAM' THEN SET v_Tu = MAKEDATE(p_Nam, 1), v_Den = MAKEDATE(p_Nam + 1, 1);
+            ELSE BEGIN END;
+        END CASE;
+
         SELECT 
             CN.ID_ChiNhanh,
             CN.Ten_ChiNhanh,
@@ -77,12 +69,7 @@ const sqlCommands = [
         JOIN ChiNhanh CN ON NV.ID_ChiNhanh = CN.ID_ChiNhanh
         WHERE 
             (p_ID_ChiNhanh IS NULL OR CN.ID_ChiNhanh = p_ID_ChiNhanh)
-            AND (
-                (p_LoaiBaoCao = 'NGAY' AND CAST(HD.NgayLap AS DATE) = p_NgayInput)
-                OR (p_LoaiBaoCao = 'THANG' AND MONTH(HD.NgayLap) = p_Thang AND YEAR(HD.NgayLap) = p_Nam)
-                OR (p_LoaiBaoCao = 'QUY' AND QUARTER(HD.NgayLap) = p_Quy AND YEAR(HD.NgayLap) = p_Nam)
-                OR (p_LoaiBaoCao = 'NAM' AND YEAR(HD.NgayLap) = p_Nam)
-            )
+            AND HD.NgayLap >= v_Tu AND HD.NgayLap < v_Den
         GROUP BY CN.ID_ChiNhanh, CN.Ten_ChiNhanh
         ORDER BY TongDoanhThu DESC;
     END`,
@@ -237,7 +224,7 @@ const sqlCommands = [
         FROM ChiNhanh CN
         LEFT JOIN NhanVien NV ON CN.ID_ChiNhanh = NV.ID_ChiNhanh
         LEFT JOIN HoaDon HD ON NV.ID_NhanVien = HD.ID_NhanVien
-        WHERE (HD.NgayLap BETWEEN p_TuNgay AND p_DenNgay) OR (HD.ID_HoaDon IS NULL)
+        WHERE (HD.NgayLap >= p_TuNgay AND HD.NgayLap < p_DenNgay + INTERVAL 1 DAY) OR (HD.ID_HoaDon IS NULL)
         GROUP BY CN.ID_ChiNhanh, CN.Ten_ChiNhanh
         ORDER BY TongDoanhThu DESC;
     END`,
@@ -408,13 +395,13 @@ const sqlCommands = [
     BEGIN
         SELECT 
             CN.Ten_ChiNhanh,
-            COUNT(DISTINCT PK.ID_PhieuKham) AS SoLuotKham,
+            -- Counted per invoice: joining PhieuKham would add TongTien once per exam.
+            CAST(SUM((SELECT COUNT(*) FROM PhieuKham PK WHERE PK.ID_HoaDon = HD.ID_HoaDon)) AS SIGNED) AS SoLuotKham,
             SUM(IFNULL(HD.TongTien, 0)) AS TongDoanhThu
         FROM HoaDon HD
         JOIN NhanVien NV ON HD.ID_NhanVien = NV.ID_NhanVien
         JOIN ChiNhanh CN ON NV.ID_ChiNhanh = CN.ID_ChiNhanh
-        LEFT JOIN PhieuKham PK ON HD.ID_HoaDon = PK.ID_HoaDon
-        WHERE HD.NgayLap BETWEEN p_NgayBatDau AND p_NgayKetThuc
+        WHERE HD.NgayLap >= p_NgayBatDau AND HD.NgayLap < p_NgayKetThuc + INTERVAL 1 DAY
           AND (p_ID_ChiNhanh IS NULL OR CN.ID_ChiNhanh = p_ID_ChiNhanh)
         GROUP BY CN.Ten_ChiNhanh;
     END`,
@@ -433,7 +420,8 @@ const sqlCommands = [
         JOIN PhieuKham PK ON KQ.ID_PhieuKham = PK.ID_PhieuKham
         JOIN ChiNhanh_DichVu CNDV ON PK.ID_DichVu = CNDV.ID_DichVuDuocDung
         JOIN ChiNhanh CN ON NV.ID_ChiNhanh = CN.ID_ChiNhanh
-        WHERE MONTH(PK.NgayDangKy) = p_Thang AND YEAR(PK.NgayDangKy) = p_Nam
+        WHERE PK.NgayDangKy >= MAKEDATE(p_Nam, 1) + INTERVAL (p_Thang - 1) MONTH
+          AND PK.NgayDangKy < MAKEDATE(p_Nam, 1) + INTERVAL p_Thang MONTH
         GROUP BY NV.ID_NhanVien, NV.HoTen, CN.Ten_ChiNhanh
         ORDER BY DoanhThuKhamBenh DESC;
     END`,
@@ -450,7 +438,7 @@ const sqlCommands = [
         JOIN HoaDon HD ON MH.ID_HoaDon = HD.ID_HoaDon
         JOIN SanPham SP ON MH.ID_SanPham = SP.ID_SanPham
         JOIN Loai_SanPham LSP ON SP.ID_LoaiSP = LSP.ID_LoaiSP
-        WHERE HD.NgayLap BETWEEN p_NgayBatDau AND p_NgayKetThuc
+        WHERE HD.NgayLap >= p_NgayBatDau AND HD.NgayLap < p_NgayKetThuc + INTERVAL 1 DAY
         GROUP BY LSP.TenLoaiSP, SP.TenSanPham
         ORDER BY DoanhThu DESC;
     END`,
@@ -647,6 +635,7 @@ async function runCommands() {
             await promiseDb.query(cmd);
             console.log(`✅ [${index + 1}/${sqlCommands.length}] Thành công.`);
         } catch (err) {
+            process.exitCode = 1;
             console.error(`❌ Lỗi tại lệnh số ${index + 1}:`, err.message);
         }
     }
