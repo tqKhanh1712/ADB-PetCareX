@@ -10,7 +10,7 @@ function DoctorDashboard() {
     const [schedule, setSchedule] = useState({ branchInfo: [], followUps: [] })
     const [pendingExams, setPendingExams] = useState([])
     const [loading, setLoading] = useState(true)
-    const [today] = useState(new Date().toISOString().split('T')[0])
+    const [today] = useState(new Date().toLocaleDateString('sv-SE'))
 
     const loadDoctors = useCallback(async () => {
         try {

@@ -1,13 +1,16 @@
 const db = require('../config/database');
 
+// YYYY-MM-DD in local time. toISOString() uses UTC, which is the previous day in the early morning in Vietnam.
+const localDate = (date) => date.toLocaleDateString('sv-SE');
+
 // 1. Thống kê tổng hợp (sp_QuanLy_ThongKeTongHop)
 exports.getThongKeTongHop = async (req, res) => {
     try {
         const { startDate, endDate, branchId } = req.query;
 
         // Default: tháng hiện tại
-        const start = startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
-        const end = endDate || new Date().toISOString().split('T')[0];
+        const start = startDate || localDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+        const end = endDate || localDate(new Date());
 
         const [rows] = await db.executeQuery(
             'CALL sp_QuanLy_ThongKeTongHop(?, ?, ?)',
@@ -66,8 +69,8 @@ exports.getDoanhThuSanPham = async (req, res) => {
         const { startDate, endDate } = req.query;
 
         // Default: 30 ngày gần nhất
-        const end = endDate || new Date().toISOString().split('T')[0];
-        const start = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const end = endDate || localDate(new Date());
+        const start = startDate || localDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
 
         const [rows] = await db.executeQuery(
             'CALL sp_QuanLy_DoanhThuSanPham(?, ?)',

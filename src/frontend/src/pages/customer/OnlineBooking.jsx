@@ -51,7 +51,7 @@ function OnlineBooking() {
         const tomorrow = new Date()
         tomorrow.setDate(tomorrow.getDate() + 1)
         tomorrow.setHours(9, 0, 0, 0)
-        setAppointmentDate(tomorrow.toISOString().slice(0, 16))
+        setAppointmentDate(`${tomorrow.toLocaleDateString('sv-SE')}T09:00`)
     }, [loadData])
 
     useEffect(() => {

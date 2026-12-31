@@ -12,7 +12,7 @@ exports.getSchedule = async (req, res) => {
             });
         }
 
-        const viewDate = date || new Date().toISOString().split('T')[0];
+        const viewDate = date || new Date().toLocaleDateString('sv-SE');
 
         // sp_BacSi_XemLichTrinh returns 2 result sets
         const [results] = await db.executeQuery(
