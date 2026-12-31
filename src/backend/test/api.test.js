@@ -19,7 +19,7 @@ before(async () => {
     db = require('../config/database');
     server = spawn(process.execPath, ['server.js'], {
         cwd: path.join(__dirname, '..'),
-        env: { ...process.env, PORT },
+        env: { ...process.env, PORT, TZ: 'Asia/Ho_Chi_Minh' },
         stdio: 'ignore'
     });
     for (let i = 0; i < 50; i++) {
@@ -81,6 +81,11 @@ for (const [name, query, from, to] of [
     });
 }
 
+test('the default summary starts on the first day of this month', async () => {
+    const { body } = await get('/api/manager/thongke-tonghop');
+    assert.match(body.period.startDate, /-01$/);
+});
+
 test('summary includes the last day and counts an invoice with two exams once', async () => {
     const connection = await db.getConnection();
     const summary = async () => {
@@ -103,4 +108,83 @@ test('summary includes the last day and counts an invoice with two exams once', 
         await connection.rollback();
         connection.release();
     }
+});
+
+// Business rules in docs/ba/02-yeu-cau.md. Every case is rolled back.
+const rule = (name, run) => test(`rule ${name}`, async () => {
+    const connection = await db.getConnection();
+    const query = async (sql, params) => (await connection.query(sql, params))[0];
+    try {
+        await connection.beginTransaction();
+        await run(query);
+    } finally {
+        await connection.rollback();
+        connection.release();
+    }
+});
+const memberOfTier = async (query, tier) => (await query(
+    `SELECT TK.ID_TaiKhoan AS id, TC.ID_ThuCung AS pet FROM TaiKhoanThanhVien TK JOIN ThuCung TC USING (ID_TaiKhoan)
+     WHERE TK.ID_CapDo = ? AND TK.SoDiem = 0 AND NOT EXISTS (SELECT 1 FROM TongChiTieuNam N WHERE N.ID_TaiKhoan = TK.ID_TaiKhoan)
+     LIMIT 1`, [tier]))[0];
+const loyalty = async (query, id) => (await query(
+    'SELECT ID_CapDo AS tier, SoDiem AS points FROM TaiKhoanThanhVien WHERE ID_TaiKhoan = ?', [id]))[0];
+const employee = async (query, role) => (await query(
+    "SELECT ID_NhanVien AS id FROM NhanVien WHERE ID_ChiNhanh = 'CN001' AND ID_ChucVu = ? LIMIT 1", [role]))[0].id;
+const book = "CALL sp_KhachHang_DatLichOnline(?, ?, 'CN001', 'DV001', '2035-01-10 09:00')";
+
+rule('BR-06: a walk-in exam earns the same points as an online booking', async (query) => {
+    const member = await memberOfTier(query, 'CD001');
+    await query("CALL sp_NhanVien_TaoPhieuKhamTrucTiep(?, ?, 'DV001')", [await employee(query, 'CV003'), member.pet]);
+    assert.equal((await loyalty(query, member.id)).points, 3); // 150,000 / 50,000
+});
+
+rule('BR-08: a small purchase does not lower the tier', async (query) => {
+    const member = await memberOfTier(query, 'CD003');
+    await query(book, [member.id, member.pet]);
+    assert.deepEqual({ ...await loyalty(query, member.id) }, { tier: 'CD003', points: 3 });
+});
+
+rule('BR-07: spending 12 million in a year raises the tier to VIP', async (query) => {
+    const member = await memberOfTier(query, 'CD001');
+    for (const [spending, tier] of [[4999999, 'CD001'], [5000000, 'CD002'], [12000000, 'CD003']]) {
+        await query("DELETE FROM TongChiTieuNam WHERE ID_TaiKhoan = ?", [member.id]);
+        await query(`INSERT INTO HoaDon (ID_HoaDon, ID_NhanVien, ID_TaiKhoan) VALUES (?, 'NV00000155', ?)`, [`TEST${tier}`, member.id]);
+        await query('UPDATE HoaDon SET TongTien = ? WHERE ID_HoaDon = ?', [spending, `TEST${tier}`]);
+        assert.equal((await loyalty(query, member.id)).tier, tier);
+    }
+});
+
+rule('BR-02: a pet can only be booked by its owner', async (query) => {
+    const [owner, other] = [await memberOfTier(query, 'CD001'), await memberOfTier(query, 'CD003')];
+    await assert.rejects(query(book, [owner.id, other.pet]), /không thuộc tài khoản/);
+});
+
+rule('BR-04: only a veterinarian can record a result, once', async (query) => {
+    const member = await memberOfTier(query, 'CD001');
+    await query(book, [member.id, member.pet]);
+    const [{ id }] = await query('SELECT ID_PhieuKham AS id FROM PhieuKham WHERE ID_ThuCung = ? ORDER BY ID_PhieuKham DESC LIMIT 1', [member.pet]);
+    const save = async (role) => query("CALL sp_BacSiGhiKetQua(?, ?, 'ho', 'cảm', '', NULL)", [id, await employee(query, role)]);
+    await assert.rejects(save('CV003'), /bác sĩ/);
+    await save('CV001');
+    const [{ TrangThai }] = await query('SELECT TrangThai FROM PhieuKham WHERE ID_PhieuKham = ?', [id]);
+    assert.equal(TrangThai, 'Đã khám');
+    await assert.rejects(save('CV001'), /đã được khám/);
+});
+
+rule('BR-09 and BR-11: vaccination is accepted by service type, and quantities must be positive and in stock', async (query) => {
+    const member = await memberOfTier(query, 'CD001');
+    const staff = await employee(query, 'CV002');
+    await query("INSERT INTO HoaDon (ID_HoaDon, ID_NhanVien, ID_TaiKhoan) VALUES ('TEST000001', ?, ?)", [staff, member.id]);
+    const vaccinate = (service) => query(
+        "CALL sp_ThemPhieuTiemPhong('TEST000001', ?, ?, ?, 'VX001', CURDATE(), 1, NULL, 0)", [service, staff, member.pet]);
+    await vaccinate('CNDV002');
+    await assert.rejects(vaccinate('CNDV001'), /không phải loại Tiêm Phòng/);
+
+    const [product] = await query('SELECT ID_SanPham AS id, SoLuongTonKho AS stock FROM SanPham WHERE SoLuongTonKho > 1 LIMIT 1');
+    const buy = (quantity) => query("CALL sp_ThemDonMuaHang('TEST000001', 'CNDV009', ?, ?)", [product.id, quantity]);
+    await assert.rejects(buy(-5), /lớn hơn 0/);
+    await assert.rejects(buy(product.stock + 1), /không đủ/);
+    await buy(2);
+    const [{ stock }] = await query('SELECT SoLuongTonKho AS stock FROM SanPham WHERE ID_SanPham = ?', [product.id]);
+    assert.equal(stock, product.stock - 2);
 });

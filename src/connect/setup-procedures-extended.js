@@ -275,6 +275,10 @@ const sqlCommands = [
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ngày hẹn phải lớn hơn thời điểm hiện tại.';
         END IF;
 
+        IF NOT EXISTS (SELECT 1 FROM ThuCung WHERE ID_ThuCung = p_ID_ThuCung AND ID_TaiKhoan = p_ID_TaiKhoan) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Thú cưng không thuộc tài khoản này.';
+        END IF;
+
         SELECT ID_DichVuDuocDung INTO v_ID_DichVuChiNhanh 
         FROM ChiNhanh_DichVu 
         WHERE ID_ChiNhanh = p_ID_ChiNhanh AND ID_DichVu = p_ID_DichVuGoc;

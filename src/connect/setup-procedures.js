@@ -154,7 +154,6 @@ const sqlCommands = [
     BEGIN
         DECLARE v_ID_ChiNhanh char(10);
         DECLARE v_ID_DichVuChiNhanh char(10);
-        DECLARE v_GiaTien float;
         DECLARE v_ID_ChuSoHuu char(10);
         DECLARE v_ID_HoaDonMoi char(10);
         
@@ -165,8 +164,8 @@ const sqlCommands = [
         
         SELECT ID_ChiNhanh INTO v_ID_ChiNhanh FROM NhanVien WHERE ID_NhanVien = p_ID_NhanVien;
 
-        -- 2. Lấy ID dịch vụ chi nhánh (kèm giá tiền)
-        SELECT ID_DichVuDuocDung, Gia_DichVu INTO v_ID_DichVuChiNhanh, v_GiaTien
+        -- 2. Lấy ID dịch vụ chi nhánh
+        SELECT ID_DichVuDuocDung INTO v_ID_DichVuChiNhanh
         FROM ChiNhanh_DichVu 
         WHERE ID_ChiNhanh = v_ID_ChiNhanh AND ID_DichVu = p_ID_DichVuGoc;
 
@@ -181,11 +180,12 @@ const sqlCommands = [
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Thú cưng không tồn tại.';
         END IF;
 
-        -- 4. Tạo Hóa Đơn Mới (Tính luôn tiền dịch vụ khám ban đầu)
+        -- 4. Tạo Hóa Đơn Mới. TongTien = 0: trigger trên PhieuKham sẽ tính tiền,
+        --    và chỉ khi tổng tiền thay đổi thì khách mới được cộng điểm.
         SET v_ID_HoaDonMoi = TaoIDHoaDon();
         
         INSERT INTO HoaDon(ID_HoaDon, NgayLap, ID_NhanVien, ID_TaiKhoan, ID_HinhThucTT, TongTien, KhuyenMai)
-        VALUES (v_ID_HoaDonMoi, NOW(), p_ID_NhanVien, v_ID_ChuSoHuu, 'TT001', v_GiaTien, 0);
+        VALUES (v_ID_HoaDonMoi, NOW(), p_ID_NhanVien, v_ID_ChuSoHuu, 'TT001', 0, 0);
 
         -- 5. Tạo Phiếu Khám (Trạng thái: Chờ khám)
         INSERT INTO PhieuKham(ID_PhieuKham, ID_HoaDon, ID_DichVu, ID_ThuCung, TrangThai, NgayDangKy)
@@ -199,6 +199,8 @@ const sqlCommands = [
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Phiếu khám không tồn tại.';
         ELSEIF EXISTS (SELECT 1 FROM KetQuaKham WHERE ID_PhieuKham = p_ID_PhieuKham) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Phiếu này đã được khám xong rồi.';
+        ELSEIF NOT EXISTS (SELECT 1 FROM NhanVien NV JOIN ChucVu CV ON NV.ID_ChucVu = CV.ID_ChucVu WHERE NV.ID_NhanVien = p_ID_BacSi AND CV.TenChucVu = 'Bác sĩ thú y') THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Chỉ bác sĩ thú y được ghi kết quả khám.';
         ELSE
             INSERT INTO KetQuaKham(ID_KetQua, ID_PhieuKham, ID_BacSi, TrieuChung, ChuanDoan, ToaThuoc, NgayHenTaiKham)
             VALUES (TaoIDKetQua(), p_ID_PhieuKham, p_ID_BacSi, p_TrieuChung, p_ChuanDoan, p_ToaThuoc, p_NgayHenTaiKham);
@@ -243,7 +245,7 @@ const sqlCommands = [
         -- 4. Kiểm tra đúng là dịch vụ Tiêm Phòng không
         IF NOT EXISTS (SELECT 1 FROM DichVu dv 
                        JOIN ChiNhanh_DichVu cn_dv ON dv.ID_DichVu = cn_dv.ID_DichVu
-                       WHERE dv.Ten_DichVu = 'Tiêm Phòng' 
+                       WHERE dv.Loai_DichVu = 'TIEM'
                        AND cn_dv.ID_DichVuDuocDung = p_ID_DichVu) THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Lỗi: Dịch vụ được chọn không phải loại Tiêm Phòng';
         END IF;
@@ -323,6 +325,8 @@ const sqlCommands = [
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Không tìm thấy hóa đơn hợp lệ';
         ELSEIF v_TonKho IS NULL THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Không tồn tại sản phầm cần mua';
+        ELSEIF p_SoLuong IS NULL OR p_SoLuong <= 0 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Số lượng mua phải lớn hơn 0';
         ELSEIF p_SoLuong > v_TonKho THEN
             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Số Lượng sản phẩm tồn kho không đủ';
         ELSE

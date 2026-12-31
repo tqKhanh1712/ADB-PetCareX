@@ -129,11 +129,14 @@ const sqlCommands = [
             -- 6. Lấy ID cấp độ mới
             SELECT ID_CapDo INTO v_ID_CapDoMoi FROM CapDoThanhVien WHERE TenCapDo = v_TenHangMoi LIMIT 1;
 
-            -- 7. Cập nhật vào tài khoản
-            UPDATE TaiKhoanThanhVien
-            SET SoDiem = SoDiem + v_DiemThayDoi,
-                ID_CapDo = v_ID_CapDoMoi
-            WHERE ID_TaiKhoan = NEW.ID_TaiKhoan;
+            -- 7. Cập nhật vào tài khoản. Mua hàng chỉ nâng hạng, không hạ hạng: tổng chi tiêu
+            --    bắt đầu lại từ 0 mỗi năm, nên đơn đầu năm sẽ hạ hạng khách VIP nếu xét ngay.
+            UPDATE TaiKhoanThanhVien TK
+            LEFT JOIN CapDoThanhVien Cu ON Cu.ID_CapDo = TK.ID_CapDo
+            JOIN CapDoThanhVien Moi ON Moi.ID_CapDo = v_ID_CapDoMoi
+            SET TK.SoDiem = TK.SoDiem + v_DiemThayDoi,
+                TK.ID_CapDo = IF(Moi.MucChiTieuToiThieu > IFNULL(Cu.MucChiTieuToiThieu, -1), Moi.ID_CapDo, TK.ID_CapDo)
+            WHERE TK.ID_TaiKhoan = NEW.ID_TaiKhoan;
         END IF;
      END`
 ];

@@ -19,6 +19,8 @@ function WalkinBooking() {
     const [selectedService, setSelectedService] = useState(null)
     const [branches, setBranches] = useState([])
     const [selectedBranch, setSelectedBranch] = useState(null)
+    const [staffList, setStaffList] = useState([])
+    const [selectedStaffId, setSelectedStaffId] = useState('')
 
     const [loading, setLoading] = useState(false)
     const [submitting, setSubmitting] = useState(false)
@@ -88,6 +90,7 @@ function WalkinBooking() {
                 if (data.data.length > 0) {
                     setSelectedBranch(data.data[0])
                     loadServices(data.data[0].ID_ChiNhanh)
+                    loadStaff(data.data[0].ID_ChiNhanh)
                 }
             }
         } catch (err) {
@@ -118,6 +121,24 @@ function WalkinBooking() {
             }
         } catch (err) {
             console.error('Load giong error:', err)
+        }
+    }
+
+    // The server books the exam at the branch of this employee, so the employee must belong to the chosen branch.
+    const loadStaff = async (branchId) => {
+        setStaffList([])
+        setSelectedStaffId('')
+        try {
+            const res = await fetch(`${API_URL}/staff/by-branch/${branchId}`)
+            const data = await res.json()
+            if (data.success) {
+                const receptionists = data.data.filter(s => s.TenChucVu === 'Lễ tân')
+                const list = receptionists.length > 0 ? receptionists : data.data
+                setStaffList(list)
+                setSelectedStaffId(list[0]?.ID_NhanVien || '')
+            }
+        } catch (err) {
+            console.error('Load staff error:', err)
         }
     }
 
@@ -258,7 +279,7 @@ function WalkinBooking() {
                 body: JSON.stringify({
                     ID_ThuCung: selectedPet.ID_ThuCung,
                     ID_DichVuGoc: selectedService.ID_DichVu,
-                    ID_NhanVien: 'NV00000008' // TODO: Get from auth context
+                    ID_NhanVien: selectedStaffId
                 })
             })
 
@@ -587,11 +608,27 @@ function WalkinBooking() {
                                         const branch = branches.find(b => b.ID_ChiNhanh === e.target.value)
                                         setSelectedBranch(branch)
                                         loadServices(branch.ID_ChiNhanh)
+                                        loadStaff(branch.ID_ChiNhanh)
                                     }}
                                 >
                                     {branches.map(branch => (
                                         <option key={branch.ID_ChiNhanh} value={branch.ID_ChiNhanh}>
                                             {branch.Ten_ChiNhanh}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div style={{ marginBottom: 'var(--spacing-lg)' }}>
+                                <label htmlFor="walkin-staff">Nhân viên tiếp nhận</label>
+                                <select
+                                    id="walkin-staff"
+                                    value={selectedStaffId}
+                                    onChange={(e) => setSelectedStaffId(e.target.value)}
+                                >
+                                    {staffList.map(staff => (
+                                        <option key={staff.ID_NhanVien} value={staff.ID_NhanVien}>
+                                            {staff.HoTen}
                                         </option>
                                     ))}
                                 </select>
@@ -658,7 +695,7 @@ function WalkinBooking() {
                             <button
                                 className="btn btn-primary w-full"
                                 onClick={handleSubmit}
-                                disabled={submitting}
+                                disabled={submitting || !selectedStaffId}
                                 style={{ padding: 'var(--spacing-md)', fontSize: '1rem' }}
                             >
                                 {submitting ? '⏳ Đang xử lý...' : '✅ Xác nhận tạo phiếu khám'}
