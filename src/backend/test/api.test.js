@@ -122,10 +122,16 @@ const rule = (name, run) => test(`rule ${name}`, async () => {
         connection.release();
     }
 });
-const memberOfTier = async (query, tier) => (await query(
-    `SELECT TK.ID_TaiKhoan AS id, TC.ID_ThuCung AS pet FROM TaiKhoanThanhVien TK JOIN ThuCung TC USING (ID_TaiKhoan)
-     WHERE TK.ID_CapDo = ? AND TK.SoDiem = 0 AND NOT EXISTS (SELECT 1 FROM TongChiTieuNam N WHERE N.ID_TaiKhoan = TK.ID_TaiKhoan)
-     LIMIT 1`, [tier]))[0];
+// Gives the tier to a member without spending this year, so the test does not depend on the sample data.
+const memberOfTier = async (query, tier) => {
+    const [member] = await query(
+        `SELECT TK.ID_TaiKhoan AS id, TC.ID_ThuCung AS pet FROM TaiKhoanThanhVien TK JOIN ThuCung TC USING (ID_TaiKhoan)
+         WHERE TK.SoDiem = 0 AND TK.ID_TaiKhoan ${tier === 'CD001' ? '<' : '>='} 'KH00010000'
+           AND NOT EXISTS (SELECT 1 FROM TongChiTieuNam N WHERE N.ID_TaiKhoan = TK.ID_TaiKhoan AND N.Nam = YEAR(CURDATE()))
+         LIMIT 1`);
+    await query('UPDATE TaiKhoanThanhVien SET ID_CapDo = ? WHERE ID_TaiKhoan = ?', [tier, member.id]);
+    return member;
+};
 const loyalty = async (query, id) => (await query(
     'SELECT ID_CapDo AS tier, SoDiem AS points FROM TaiKhoanThanhVien WHERE ID_TaiKhoan = ?', [id]))[0];
 const employee = async (query, role) => (await query(
@@ -187,4 +193,37 @@ rule('BR-09 and BR-11: vaccination is accepted by service type, and quantities m
     await buy(2);
     const [{ stock }] = await query('SELECT SoLuongTonKho AS stock FROM SanPham WHERE ID_SanPham = ?', [product.id]);
     assert.equal(stock, product.stock - 2);
+});
+
+rule('BR-15: a tier is kept only with enough spending in the finished year', async (query) => {
+    const [{ year }] = await query('SELECT YEAR(CURDATE()) AS year');
+    const members = await query("SELECT ID_TaiKhoan AS id FROM TaiKhoanThanhVien LIMIT 8");
+    // [tier before, spending last year, spending this year, tier after]
+    const cases = [
+        ['CD003', 8000000, 0, 'CD003'], ['CD003', 7999999, 0, 'CD002'], ['CD003', 2999999, 0, 'CD001'],
+        ['CD002', 3000000, 0, 'CD002'], ['CD002', 2999999, 0, 'CD001'], ['CD003', null, 0, 'CD001'],
+        ['CD003', 0, 12000000, 'CD003'], ['CD001', 0, 0, 'CD001']
+    ];
+    for (const [i, [tier, last, current]] of cases.entries()) {
+        const { id } = members[i];
+        await query('DELETE FROM TongChiTieuNam WHERE ID_TaiKhoan = ?', [id]);
+        await query('UPDATE TaiKhoanThanhVien SET ID_CapDo = ? WHERE ID_TaiKhoan = ?', [tier, id]);
+        for (const [y, spent] of [[year - 1, last], [year, current]]) {
+            if (spent !== null) await query('INSERT INTO TongChiTieuNam (ID_TaiKhoan, Nam, TongTienNamNay) VALUES (?, ?, ?)', [id, y, spent]);
+        }
+    }
+    await assert.rejects(query('CALL sp_XetGiuHang(?)', [year]), /năm đã kết thúc/);
+    for (let run = 1; run <= 2; run++) {
+        await query('CALL sp_XetGiuHang(?)', [year - 1]);
+        for (const [i, expected] of cases.entries()) {
+            assert.equal((await loyalty(query, members[i].id)).tier, expected[3], `run ${run}, case ${i}`);
+        }
+    }
+});
+
+test('the tier review runs every new year', async () => {
+    const [[event]] = await db.pool.query(`SELECT INTERVAL_VALUE AS n, INTERVAL_FIELD AS unit, STATUS AS status,
+        DATE_FORMAT(STARTS, '%m-%d %H:%i') AS at FROM information_schema.EVENTS
+        WHERE EVENT_SCHEMA = DATABASE() AND EVENT_NAME = 'ev_XetGiuHang'`);
+    assert.deepEqual({ ...event }, { n: '1', unit: 'YEAR', status: 'ENABLED', at: '01-01 00:05' });
 });

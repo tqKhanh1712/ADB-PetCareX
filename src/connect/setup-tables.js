@@ -68,7 +68,8 @@ const sql = `
         ID_CapDo char(10) PRIMARY KEY,
         TenCapDo varchar(30),
         MucChiTieuToiThieu float,
-        MucChiTieuGiuHang float
+        MucChiTieuGiuHang float,
+        CHECK (MucChiTieuGiuHang <= MucChiTieuToiThieu)
     );
 
     CREATE TABLE DichVu (

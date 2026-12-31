@@ -20,13 +20,21 @@ const sql = `
     ) T ON T.ID_HoaDon = HD.ID_HoaDon
     SET HD.TongTien = T.TongTien`;
 
+// Yearly spending decides who keeps a membership tier, so it needs the imported invoices too.
+const spendingSql = `
+    INSERT INTO TongChiTieuNam (ID_TaiKhoan, Nam, TongTienNamNay)
+    SELECT ID_TaiKhoan, YEAR(NgayLap), SUM(TongTien) FROM HoaDon
+    WHERE ID_TaiKhoan IS NOT NULL
+    GROUP BY ID_TaiKhoan, YEAR(NgayLap)
+    ON DUPLICATE KEY UPDATE TongTienNamNay = VALUES(TongTienNamNay)`;
+
 const db = createConnection();
-db.query(sql, (error, result) => {
+db.query(`${sql}; ${spendingSql}`, (error, results) => {
     if (error) {
         console.error(error.message);
         process.exitCode = 1;
     } else {
-        console.log(`Updated totals of ${result.affectedRows} invoices`);
+        console.log(`Updated totals of ${results[0].affectedRows} invoices`);
     }
     db.end();
 });

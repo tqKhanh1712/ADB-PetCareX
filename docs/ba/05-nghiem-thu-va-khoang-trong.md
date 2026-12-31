@@ -6,13 +6,14 @@ Test nằm ở [`api.test.js`](../../src/backend/test/api.test.js), chạy trên
 
 | Quy tắc | Test tự động | Quy tắc | Test tự động |
 |---|:-:|---|:-:|
-| BR-01 Giờ hẹn, dịch vụ | – | BR-08 Không hạ hạng khi mua | ✔ |
+| BR-01 Giờ hẹn, dịch vụ | – | BR-08 Không hạ hạng trong năm | ✔ |
 | BR-02 Chủ thú cưng | ✔ | BR-09 Loại dịch vụ tiêm | ✔ |
 | BR-03 Trạng thái phiếu | Chuyển "Đã khám" | BR-10 Giảm giá gói | – |
 | BR-04 Kết quả khám | ✔ | BR-11 Số lượng, trừ kho | ✔ (trừ trả kho) |
 | BR-05 Tổng hóa đơn | Phiếu khám | BR-12 Điều chuyển | – |
 | BR-06 Điểm | ✔ | BR-13 Số điện thoại | – |
-| BR-07 Hạng | ✔ | BR-14 Đánh giá | – |
+| BR-07 Đạt hạng | ✔ | BR-14 Đánh giá | – |
+| BR-15 Giữ hạng cuối năm | ✔ | | |
 
 Ngoài ra, 27 endpoint đọc dữ liệu và doanh thu theo ngày, tháng, quý, năm đều có test.
 
@@ -62,7 +63,7 @@ Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên
 | GAP-04 | 1 | Giảm giá gói không trừ vào hóa đơn; ghi gói mới thì phần trăm giảm bằng 0; không đổi được mũi lẻ thành gói | Khách không nhận được ưu đãi đã hứa | Chốt cách tính giá gói, sau đó sửa cách tính tổng tiền |
 | GAP-05 | 2 | Không giới hạn số lịch mỗi khung giờ, không kiểm tra giờ mở cửa | Hai lịch trùng giờ, hoặc hẹn lúc 3 giờ sáng | Khai báo sức chứa mỗi khung giờ theo chi nhánh |
 | GAP-06 | 2 | Điều chuyển nhân viên làm doanh thu cũ chuyển sang chi nhánh mới | Báo cáo quá khứ thay đổi | Lưu chi nhánh trên hóa đơn |
-| GAP-07 | 2 | Chưa có kỳ xét giữ hạng cuối năm | Khách giữ hạng mãi mãi | Giám đốc quyết định ngày xét và mức giữ hạng |
+| GAP-07 | 2 | Khách chưa xem được còn thiếu bao nhiêu để giữ hạng và không được báo trước. Nếu database dừng đúng lúc xét, phải gọi `sp_XetGiuHang` bằng tay | Khách bất ngờ khi tụt hạng | Hiện tiến độ trên trang khách hàng, nhắc trước khi hết năm |
 | GAP-08 | 2 | Dòng hàng không lưu giá lúc bán | Đổi giá làm sai hóa đơn và doanh thu cũ | Lưu đơn giá vào từng dòng |
 | GAP-09 | 2 | Chỉnh lương không giới hạn mức, không lưu người sửa | Không truy được sai sót | Giới hạn phần trăm, lưu lịch sử |
 | GAP-10 | 3 | Đơn thuốc là văn bản tự do, không trừ kho | Tồn kho thuốc không khớp | Lưu đơn thuốc theo từng sản phẩm |
@@ -74,4 +75,4 @@ Lỗi màn hình tại quầy và giờ hẹn gợi ý được kiểm tra trên
 **Câu hỏi cần giám đốc trả lời trước khi làm tiếp**
 1. Khách đặt lịch rồi không đến thì xử lý hóa đơn thế nào?
 2. Gói 6 và 12 mũi có giá bằng bao nhiêu lần một mũi lẻ? Khách trả một lần hay từng mũi?
-3. Khi nào xét giữ hạng, và có báo trước cho khách không?
+3. Báo cho khách trước bao lâu khi sắp tụt hạng?

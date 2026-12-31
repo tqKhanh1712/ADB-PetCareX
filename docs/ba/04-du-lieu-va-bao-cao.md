@@ -27,8 +27,8 @@ erDiagram
 |---|---|---|
 | `TaiKhoanThanhVien` | Khách hàng | `Phone`: khóa tra cứu, chưa có ràng buộc duy nhất; `SoDiem`: điểm tích lũy |
 | `ThuCung` | Hồ sơ thú cưng | `ID_TaiKhoan`: chủ; `ID_Giong`: giống, từ đó suy ra loài |
-| `CapDoThanhVien` | Hạng thành viên | `MucChiTieuToiThieu`: mức đạt hạng; `MucChiTieuGiuHang`: mức giữ hạng |
-| `TongChiTieuNam` | Chi tiêu của khách theo năm | `TongTienNamNay`: dùng để xét hạng; `TongTienNamTruoc`: chưa được dùng |
+| `CapDoThanhVien` | Hạng thành viên | `MucChiTieuToiThieu`: mức đạt hạng; `MucChiTieuGiuHang`: mức giữ hạng mỗi năm |
+| `TongChiTieuNam` | Chi tiêu của khách theo năm | `TongTienNamNay`: dùng để xét lên hạng và giữ hạng; `TongTienNamTruoc`: chưa được dùng |
 | `ChiNhanh_DichVu` | Giá của một dịch vụ tại một chi nhánh | Phiếu khám và phiếu tiêm trỏ vào bảng này, không trỏ vào `DichVu` |
 | `HoaDon` | Một lần giao dịch | `TongTien`: do trigger tính; `KhuyenMai`: chưa được dùng; không có trạng thái thanh toán |
 | `PhieuKham` | Một lượt khám của một thú cưng | `NgayDangKy`: giờ hẹn nếu đặt online, giờ tạo nếu tại quầy; `TrangThai`: xem BR-03 |

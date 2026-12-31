@@ -20,6 +20,8 @@ const sqlCommands = [
     "DROP PROCEDURE IF EXISTS sp_DieuChuyenNhanSu",
     "DROP PROCEDURE IF EXISTS sp_GuiDanhGia",
     "DROP PROCEDURE IF EXISTS sp_NhapThemHangVaoKho",
+    "DROP EVENT IF EXISTS ev_XetGiuHang",
+    "DROP PROCEDURE IF EXISTS sp_XetGiuHang",
 
     // =============================================
     // BẮT ĐẦU TẠO PROCEDURE (FULL LIST)
@@ -404,7 +406,45 @@ const sqlCommands = [
             SET SoLuongTonKho = SoLuongTonKho + p_SoLuongNhap
             WHERE ID_SanPham = p_ID_SanPham;
         END IF;
-    END`
+    END`,
+
+    // 18. sp_XetGiuHang: xét giữ hạng theo chi tiêu của một năm đã kết thúc.
+    // Chạy lại nhiều lần vẫn cho cùng kết quả. Trả về danh sách khách bị hạ hạng.
+    `CREATE PROCEDURE sp_XetGiuHang(IN p_Nam int)
+    BEGIN
+        IF p_Nam IS NULL OR p_Nam >= YEAR(CURDATE()) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Chỉ xét giữ hạng cho năm đã kết thúc.';
+        END IF;
+
+        DROP TEMPORARY TABLE IF EXISTS tmp_XetHang;
+        CREATE TEMPORARY TABLE tmp_XetHang AS
+        SELECT TK.ID_TaiKhoan, TK.ID_CapDo AS ID_CapDoCu, IFNULL(CT.TongTienNamNay, 0) AS ChiTieu,
+               XacDinhHang(IFNULL(CT.TongTienNamNay, 0), TK.ID_TaiKhoan) AS TenCapDoMoi
+        FROM TaiKhoanThanhVien TK
+        JOIN CapDoThanhVien CD ON CD.ID_CapDo = TK.ID_CapDo
+        LEFT JOIN TongChiTieuNam CT ON CT.ID_TaiKhoan = TK.ID_TaiKhoan AND CT.Nam = p_Nam
+        WHERE CD.MucChiTieuToiThieu > 0
+          AND IFNULL(CT.TongTienNamNay, 0) < CD.MucChiTieuGiuHang
+          -- Khách đã đạt lại mốc của hạng này trong một năm sau đó thì được giữ.
+          AND NOT EXISTS (SELECT 1 FROM TongChiTieuNam S
+                          WHERE S.ID_TaiKhoan = TK.ID_TaiKhoan AND S.Nam > p_Nam
+                            AND S.TongTienNamNay >= CD.MucChiTieuToiThieu);
+
+        UPDATE TaiKhoanThanhVien TK
+        JOIN tmp_XetHang X ON X.ID_TaiKhoan = TK.ID_TaiKhoan
+        JOIN CapDoThanhVien Moi ON Moi.TenCapDo = X.TenCapDoMoi
+        SET TK.ID_CapDo = Moi.ID_CapDo;
+
+        SELECT X.ID_TaiKhoan, Cu.TenCapDo AS HangCu, X.TenCapDoMoi AS HangMoi, X.ChiTieu
+        FROM tmp_XetHang X JOIN CapDoThanhVien Cu ON Cu.ID_CapDo = X.ID_CapDoCu
+        ORDER BY X.ID_TaiKhoan;
+        DROP TEMPORARY TABLE tmp_XetHang;
+    END`,
+
+    // 19. Tự chạy lúc 00:05 ngày 1/1 hằng năm, xét cho năm vừa hết.
+    `CREATE EVENT ev_XetGiuHang
+     ON SCHEDULE EVERY 1 YEAR STARTS (MAKEDATE(YEAR(CURDATE()) + 1, 1) + INTERVAL 5 MINUTE)
+     DO CALL sp_XetGiuHang(YEAR(CURDATE()) - 1)`
 ];
 
 async function runCommands() {

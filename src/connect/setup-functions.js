@@ -135,32 +135,22 @@ const sqlCommands = [
     RETURNS varchar(30)
     DETERMINISTIC
     BEGIN
-        DECLARE v_CapDoHienTai varchar(30);
-        
-        SELECT CD.TenCapDo INTO v_CapDoHienTai
-        FROM TaiKhoanThanhVien TK 
-        LEFT JOIN CapDoThanhVien CD ON TK.ID_CapDo = CD.ID_CapDo
+        -- Mốc đạt hạng và mốc giữ hạng lấy từ bảng CapDoThanhVien.
+        -- Được một hạng khi đủ mốc đạt hạng, hoặc đang ở hạng đó trở lên và đủ mốc giữ hạng.
+        DECLARE v_MucHienTai float DEFAULT 0;
+
+        SELECT IFNULL(MAX(CD.MucChiTieuToiThieu), 0) INTO v_MucHienTai
+        FROM TaiKhoanThanhVien TK
+        JOIN CapDoThanhVien CD ON TK.ID_CapDo = CD.ID_CapDo
         WHERE TK.ID_TaiKhoan = p_ID_TaiKhoan;
 
-        SET v_CapDoHienTai = IFNULL(v_CapDoHienTai, 'Cơ bản');
-
-        IF p_TongChiTieuNamNay >= 12000000 THEN
-            RETURN 'VIP';
-        END IF;
-        
-        IF v_CapDoHienTai = 'VIP' AND p_TongChiTieuNamNay >= 8000000 THEN
-            RETURN 'VIP';
-        END IF;
-
-        IF p_TongChiTieuNamNay >= 5000000 THEN
-            RETURN 'Thân thiết';
-        END IF;
-
-        IF (v_CapDoHienTai = 'Thân thiết' OR v_CapDoHienTai = 'VIP') AND p_TongChiTieuNamNay >= 3000000 THEN
-            RETURN 'Thân thiết';
-        END IF;
-
-        RETURN 'Cơ bản';
+        RETURN (
+            SELECT TenCapDo FROM CapDoThanhVien
+            WHERE p_TongChiTieuNamNay >= MucChiTieuToiThieu
+               OR (MucChiTieuToiThieu <= v_MucHienTai AND p_TongChiTieuNamNay >= MucChiTieuGiuHang)
+               OR MucChiTieuToiThieu = 0
+            ORDER BY MucChiTieuToiThieu DESC LIMIT 1
+        );
     END`,
 
     // 12. fn_DoanhThuChiNhanhThang

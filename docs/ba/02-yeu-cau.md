@@ -50,16 +50,37 @@ Trong 25 yêu cầu có 18 yêu cầu dùng được đầy đủ từ giao di�
 | BR-04 | Mỗi phiếu có tối đa một kết quả, và chỉ bác sĩ thú y được ghi | `sp_BacSiGhiKetQua` |
 | BR-05 | Tổng hóa đơn = giá dịch vụ tại chi nhánh + giá sản phẩm × số lượng, tính lại sau mỗi thay đổi | `sp_TinhLaiTongTien` và trigger |
 | BR-06 | Mỗi 50.000 đồng được 1 điểm, làm tròn đến điểm gần nhất, không phân biệt đặt online hay tại quầy | Trigger trên `HoaDon` |
-| BR-07 | Hạng theo chi tiêu trong năm: từ 5 triệu là Thân thiết, từ 12 triệu là VIP | Hàm `XacDinhHang` |
-| BR-08 | Mua hàng chỉ có thể nâng hạng, không làm hạ hạng | Trigger trên `HoaDon` |
+| BR-07 | Đạt hạng: chi tiêu trong năm đủ mốc đạt hạng thì lên hạng ngay | Hàm `XacDinhHang`, trigger trên `HoaDon` |
+| BR-08 | Trong năm, hạng chỉ tăng, không giảm | Trigger trên `HoaDon` |
 | BR-09 | Phiếu tiêm phải dùng dịch vụ thuộc loại tiêm (`TIEM`) | `sp_ThemPhieuTiemPhong` |
 | BR-10 | Gói từ 6 mũi giảm 5%, từ 12 mũi giảm 15% | Trigger, **chưa trừ vào hóa đơn** ([GAP-04](05-nghiem-thu-va-khoang-trong.md#khoảng-trống)) |
 | BR-11 | Số lượng mua lớn hơn 0 và không vượt tồn kho; bán thì trừ kho, hủy dòng hàng thì trả kho | `sp_ThemDonMuaHang` và trigger |
 | BR-12 | Điều chuyển nhân viên thì đóng giai đoạn ở chi nhánh cũ và mở giai đoạn mới | `sp_DieuChuyenNhanSu` |
 | BR-13 | Một số điện thoại chỉ đăng ký một tài khoản | `sp_DangKiHoiVien` |
 | BR-14 | Điểm đánh giá từ 1 đến 5; mỗi khách có một đánh giá cho mỗi chi nhánh, gửi lại thì thay bản cũ | `sp_GuiDanhGia` |
+| BR-15 | Giữ hạng: hết năm, khách phải đủ mốc giữ hạng của năm đó, nếu không sẽ tụt xuống hạng cao nhất mà mình còn đủ mốc giữ | `sp_XetGiuHang`, tự chạy lúc 00:05 ngày 1/1 |
 
-**Về BR-08.** Bảng hạng có mức giữ hạng (Thân thiết 3 triệu, VIP 8 triệu), nhưng kịch bản không nói khi nào xét. Trước đây hệ thống xét ngay ở mỗi hóa đơn, trong khi chi tiêu bắt đầu lại từ 0 mỗi năm, nên khách VIP mua một đơn 150.000 đồng đầu năm sẽ rớt xuống Cơ bản. Quy tắc hiện tại là lựa chọn an toàn trong lúc chờ quyết định ([GAP-07](05-nghiem-thu-va-khoang-trong.md#khoảng-trống)).
+### Hạng thành viên (BR-07, BR-08, BR-15)
+
+| Hạng | Mốc đạt hạng | Mốc giữ hạng mỗi năm | Tỷ lệ giữ / đạt |
+|---|--:|--:|--:|
+| Cơ bản | 0 | 0 | |
+| Thân thiết | 5.000.000 đồng | 3.000.000 đồng | 60% |
+| VIP | 12.000.000 đồng | 8.000.000 đồng | 67% |
+
+- Chi tiêu tính theo năm dương lịch, bắt đầu lại từ 0 vào ngày 1/1.
+- Mốc giữ hạng thấp hơn mốc đạt hạng để khách quen không phải chi lại từ đầu, nhưng không thấp đến mức hạng mất ý nghĩa. Database chặn mốc giữ cao hơn mốc đạt.
+- Hai mốc nằm trong bảng `CapDoThanhVien`, nên đổi mốc không cần sửa code.
+
+| Hạng hiện tại | Chi tiêu năm vừa hết | Hạng sang năm mới |
+|---|--:|---|
+| VIP | 8.000.000 | VIP |
+| VIP | 7.999.999 | Thân thiết |
+| VIP | 2.999.999 | Cơ bản |
+| Thân thiết | 3.000.000 | Thân thiết |
+| Thân thiết | 2.999.999 | Cơ bản |
+
+Nếu việc xét bị chạy muộn, khách đã đạt lại mốc của hạng trong năm mới vẫn được giữ hạng. Chạy lại nhiều lần cho cùng kết quả.
 
 ## Yêu cầu phi chức năng
 

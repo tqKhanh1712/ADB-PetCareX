@@ -97,7 +97,7 @@ const sqlCommands = [
      AFTER UPDATE ON HoaDon
      FOR EACH ROW
      BEGIN
-        DECLARE v_NamHienTai int DEFAULT YEAR(CURDATE());
+        DECLARE v_NamHienTai int DEFAULT YEAR(NEW.NgayLap); -- năm của hóa đơn
         DECLARE v_DiemThayDoi int;
         DECLARE v_TongChiTieuHienTai float;
         DECLARE v_TenHangMoi varchar(30);
@@ -129,8 +129,8 @@ const sqlCommands = [
             -- 6. Lấy ID cấp độ mới
             SELECT ID_CapDo INTO v_ID_CapDoMoi FROM CapDoThanhVien WHERE TenCapDo = v_TenHangMoi LIMIT 1;
 
-            -- 7. Cập nhật vào tài khoản. Mua hàng chỉ nâng hạng, không hạ hạng: tổng chi tiêu
-            --    bắt đầu lại từ 0 mỗi năm, nên đơn đầu năm sẽ hạ hạng khách VIP nếu xét ngay.
+            -- 7. Cập nhật vào tài khoản. Mua hàng chỉ nâng hạng; việc giữ hay hạ hạng
+            --    do sp_XetGiuHang quyết định khi hết năm.
             UPDATE TaiKhoanThanhVien TK
             LEFT JOIN CapDoThanhVien Cu ON Cu.ID_CapDo = TK.ID_CapDo
             JOIN CapDoThanhVien Moi ON Moi.ID_CapDo = v_ID_CapDoMoi
