@@ -1,244 +1,99 @@
-# 🐾 PetCareX - Hệ Thống Quản Lý Thú Cưng
+# PetCareX: Multi-branch Pet Clinic System
 
-> Dự án so sánh hiệu suất truy vấn database với Index và không Index
+A web application for a chain of pet clinics, with separate portals for customers, staff, doctors and managers. It was built for an Advanced Database course to study how indexes change query performance, so it runs against two copies of the same MySQL database: one with added indexes and one without.
 
-## 📋 Mô Tả
+## Index benchmark
 
-Web application quản lý hệ thống chăm sóc thú cưng, phục vụ mục đích **so sánh hiệu suất truy vấn** giữa database đã cài Index và chưa cài Index.
+Median time in milliseconds on 72,000 invoices and 36,000 members. Both databases return identical rows.
 
-- 🔵 **Server Non-Index** (Port 5000): Kết nối database chưa cài index
-- 🟢 **Server Index** (Port 5001): Kết nối database đã cài index
+| Query | Without added indexes | With added indexes | Speed-up |
+| --- | ---: | ---: | ---: |
+| Find a member by phone number | 6.96 | 1.13 | 6.2x |
+| Latest 20 invoices | 11.64 | 1.19 | 9.8x |
+| Vaccinations on one day | 6.25 | 1.24 | 5.1x |
+| Revenue of one month, date range | 17.74 | 8.10 | 2.2x |
+| Revenue of one month, MONTH()/YEAR() | 69.09 | 71.33 | 1.0x |
+| Invoices of one member, newest first | 0.70 | 0.70 | 1.0x |
+| Pets of one member | 0.66 | 0.69 | 1.0x |
+| Phone search with LIKE '%...%' | 7.79 | 7.62 | 1.0x |
 
-## 🏗️ Cấu Trúc Project
+What the numbers show:
 
-```
-ADB-PetCareX/
-├── sql/                    # Tài liệu SQL, stored procedures, schema
-├── src/
-│   ├── backend/            # Node.js + Express API Server
-│   │   ├── config/         # Database configuration
-│   │   ├── controllers/    # Business logic controllers
-│   │   ├── routes/         # API routes
-│   │   └── server.js       # Main server file
-│   │
-│   ├── frontend/           # React + Vite
-│   │   └── src/
-│   │       ├── components/    # Reusable components
-│   │       ├── context/       # React context (Notification)
-│   │       ├── pages/         # Role-based pages
-│   │       │   ├── customer/  # Cổng Khách Hàng
-│   │       │   ├── staff/     # Cổng Nhân Viên
-│   │       │   ├── doctor/    # Cổng Bác Sĩ
-│   │       │   └── manager/   # Cổng Quản Lý
-│   │       └── App.jsx
-│   │
-│   └── connect/            # Database setup scripts
-│       ├── index.env       # Config cho database có index
-│       ├── non-index.env   # Config cho database không có index
-│       ├── setup-tables.js
-│       ├── setup-procedures.js
-│       ├── setup-functions.js
-│       ├── setup-triggers.js
-│       └── setup-indexes.js
-```
+- **Indexes help selective lookups and sorted lists.** Finding a member by phone, the latest invoices and one day of vaccinations no longer scan the whole table.
+- **Foreign keys already had indexes.** MySQL creates one for every foreign key, so queries by member do not get faster. The "without" database is therefore not free of indexes.
+- **The way a condition is written matters.** `MONTH(date) = 6 AND YEAR(date) = 2025` cannot use the date index. The branch revenue and doctor performance reports now use a date range instead.
+- **`LIKE '%...%'` cannot use a normal index,** because the start of the value is unknown.
 
-## 🚀 Hướng Dẫn Cài Đặt
+Method and query plans: [docs/benchmark.md](docs/benchmark.md).
 
-### 1️⃣ Cài Đặt Backend
+## Features
+
+| Portal | Functions |
+| --- | --- |
+| Customer | Online booking, exam history, doctor schedules, product search |
+| Staff | Customer lookup and registration, walk-in booking, invoice lookup |
+| Doctor | Exam queue, exam results, medical records, medicine search |
+| Manager | Revenue by branch and product, doctor performance, top services, membership statistics |
+
+Business rules live in MySQL: stored procedures for bookings and reports, and triggers for invoice totals, stock levels and membership tiers.
+
+**Stack:** Node.js, Express, MySQL 8.0, React 19, Vite, Docker Compose.
+
+## Run it locally
+
+You need Docker and Node.js 22.
 
 ```bash
-cd src/backend
-npm install
-```
+# 1. MySQL on 127.0.0.1:3316
+docker compose up -d --wait
 
-#### Chạy Server **Non-Index** (Port 5000):
-```powershell
-$env:ENV_PROFILE = 'non-index'; npm run dev
-```
+# 2. Create and load both databases (about a minute)
+cd src/connect
+cp index.env.example index.env
+cp non-index.env.example non-index.env
+npm ci
+npm run setup        # drops and recreates all PetCareX tables
 
-#### Chạy Server **Index** (Port 5001):
-```powershell
-$env:ENV_PROFILE = 'index'; npm run dev
-```
+# 3. API on :5001 with indexes
+cd ../backend
+npm ci
+ENV_PROFILE=index npm run dev       # PowerShell: $env:ENV_PROFILE='index'; npm run dev
 
-### 2️⃣ Cài Đặt Frontend
-
-```bash
+# 4. Web app on :5173 (second terminal)
 cd src/frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Frontend sẽ chạy tại: **http://localhost:5173**
+Set `ENV_PROFILE=non-index` to run the API on :5000 against the other database.
 
-## 👥 Các Cổng Chức Năng
+## Test and measure
 
-### 🙋 Cổng Khách Hàng (`/customer`)
-| Trang | Mô tả |
-|-------|-------|
-| Dashboard | Tổng quan thú cưng và lịch hẹn |
-| Online Booking | Đặt lịch khám online |
-| Exam History | Xem lịch sử khám bệnh |
-| Doctor Schedule | Xem lịch làm việc bác sĩ |
-| Product Search | Tìm kiếm sản phẩm |
-
-### 💼 Cổng Nhân Viên (`/staff`)
-| Trang | Mô tả |
-|-------|-------|
-| Dashboard | Bảng điều khiển |
-| Customer Lookup | Tra cứu thông tin khách hàng |
-| Walk-in Booking | Tạo phiếu khám trực tiếp |
-| Invoice Lookup | Tra cứu hóa đơn |
-
-### 🩺 Cổng Bác Sĩ (`/doctor`)
-| Trang | Mô tả |
-|-------|-------|
-| Dashboard | Hàng đợi bệnh nhân |
-| Examination Form | Form nhập kết quả khám |
-| Pet Record Lookup | Tra cứu hồ sơ thú cưng |
-| Medicine Search | Tìm kiếm thuốc |
-
-### 📊 Cổng Quản Lý (`/manager`)
-| Trang | Mô tả |
-|-------|-------|
-| Dashboard | Thống kê tổng hợp |
-| Revenue Report | Báo cáo doanh thu |
-| Doctor Performance | Hiệu suất bác sĩ |
-
-## 📡 API Endpoints
-
-### Dữ liệu chung
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
-| GET | `/api/chinhanh` | Danh sách chi nhánh |
-| GET | `/api/chinhanh/:id` | Chi tiết chi nhánh |
-| GET | `/api/thucung` | Danh sách thú cưng |
-| GET | `/api/khachhang` | Danh sách khách hàng |
-| GET | `/api/hoadon` | Danh sách hóa đơn |
-| GET | `/api/dichvu` | Danh sách dịch vụ |
-
-### Staff API (`/api/staff`)
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
-| GET | `/lookup?query=...` | Tra cứu khách hàng |
-| POST | `/walkin-booking` | Tạo phiếu khám trực tiếp |
-| POST | `/register-customer` | Đăng ký khách hàng mới |
-| GET | `/by-branch/:branchId` | Nhân viên theo chi nhánh |
-
-### Doctor API (`/api/doctor`)
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
-| GET | `/schedule` | Lịch làm việc bác sĩ |
-| GET | `/pending-exams` | Danh sách chờ khám |
-| GET | `/medical-records/:petId` | Hồ sơ bệnh án thú cưng |
-| GET | `/medicine` | Tìm kiếm thuốc |
-| GET | `/list` | Danh sách bác sĩ |
-| POST | `/exam-result` | Lưu kết quả khám |
-
-### Manager API (`/api/manager`)
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
-| GET | `/thongke-tonghop` | Thống kê tổng hợp |
-| GET | `/doanhthu-chinhanh` | Doanh thu theo chi nhánh |
-| GET | `/doanhthu-sanpham` | Doanh thu theo sản phẩm |
-| GET | `/hieusuatbacsi` | Hiệu suất bác sĩ |
-| GET | `/top-dichvu` | Top dịch vụ |
-| GET | `/thongke-hoivien` | Thống kê hội viên |
-| POST | `/adjust-salary` | Điều chỉnh lương |
-
-### Customer API (`/api/customer`)
-| Method | Endpoint | Mô tả |
-|--------|----------|-------|
-| GET | `/list` | Danh sách khách hàng |
-| GET | `/products` | Tìm kiếm sản phẩm |
-| GET | `/categories` | Danh mục sản phẩm |
-| GET | `/services` | Danh sách dịch vụ |
-| GET | `/doctor-schedules` | Lịch bác sĩ |
-| GET | `/pets/:customerId` | Thú cưng của khách |
-| GET | `/exam-history/:petId` | Lịch sử khám |
-| POST | `/book-online` | Đặt lịch online |
-
-## 🔧 Cấu Hình Database
-
-### File Environment
-```
-src/connect/
-├── index.env       # Cấu hình database CÓ index
-└── non-index.env   # Cấu hình database KHÔNG CÓ index
+```bash
+cd src/backend && npm test            # API tests against the local MySQL
+cd src/connect && npm run benchmark   # rewrites docs/benchmark.md
 ```
 
-### Cấu trúc file `.env`
-```env
-DB_HOST=your-host.aivencloud.com
-DB_PORT=12345
-DB_USER=avnadmin
-DB_PASSWORD=your-password
-DB_NAME=defaultdb
+## Limitations
+
+- There is no login. The portal is chosen on the landing page and the API does not check roles, so do not expose it publicly.
+- The data is generated. Money columns use `FLOAT`, which is not exact; `DECIMAL` would be the right type for real invoices.
+- IDs come from `MAX(id) + 1`, so two simultaneous inserts can collide.
+
+## Team and contributions
+
+University team project, team of 4, December 2025. This repository is a fork of [br1an-nguyen/ADB-PetCareX](https://github.com/br1an-nguyen/ADB-PetCareX), which holds the original team work.
+
+My part in the team project ([@tqKhanh1712](https://github.com/tqKhanh1712)): the SQL script, fixes to stored procedures, database connection and import scripts, and the first API controllers.
+
+Changes made later in this fork (December 2026): Docker setup, one-command database build, benchmark, API tests, and corrections to the revenue and summary reports.
+
+## Repository layout
+
 ```
-
-## 🎯 So Sánh Hiệu Suất
-
-Dự án hỗ trợ chạy song song 2 server để so sánh:
-
-| | Non-Index | Index |
-|--|-----------|-------|
-| **Port** | 5000 | 5001 |
-| **ENV_PROFILE** | `non-index` | `index` |
-| **Env file** | `src/connect/non-index.env` | `src/connect/index.env` |
-| **Database** | Không có index | Đã cài index |
-
-### Chạy cả 2 server cùng lúc (PowerShell):
-
-**Terminal 1:**
-```powershell
-cd src/backend
-$env:ENV_PROFILE = 'non-index'; npm run dev
+src/backend/    Express API and tests
+src/connect/    Tables, procedures, triggers, data import, benchmark
+src/frontend/   React application
+sql/script.sql  Original SQL Server version of the schema and procedures
+docs/           Benchmark results
 ```
-
-**Terminal 2:**
-```powershell
-cd src/backend
-$env:ENV_PROFILE = 'index'; npm run dev
-```
-
-## 🛠️ Tech Stack
-
-### Backend
-- **Runtime**: Node.js
-- **Framework**: Express.js
-- **Database**: MySQL (Aiven Cloud)
-- **Packages**: mysql2, cors, dotenv
-
-### Frontend
-- **Framework**: React 19
-- **Build Tool**: Vite
-- **Styling**: CSS3 (Premium Minimalist Design)
-- **Routing**: React Router
-
-## 🎨 Tính Năng UI
-
-- ✅ Thiết kế Premium Minimalist
-- ✅ Gradient & Glassmorphism effects
-- ✅ Responsive design
-- ✅ Toast notifications
-- ✅ Confirm modal 
-- ✅ Dark mode support
-- ✅ Role-based navigation
-
-## 📝 Lưu Ý
-
-1. **Đảm bảo backend đang chạy trước khi khởi động frontend**
-2. **Database đã được cấu hình sẵn trên Aiven Cloud**
-3. **Cần kết nối internet để truy cập database**
-4. **Tuân thủ stored procedures trong thư mục `/sql`** - không tự tạo query mới
-
-## 🤝 Hỗ Trợ
-
-Nếu gặp lỗi kết nối database, kiểm tra:
-- Thông tin kết nối trong file `.env` tương ứng
-- Kết nối internet ổn định
-- Database server đang hoạt động
-
----
-
-Made with ❤️ for **PetCareX** - Advanced Database Project
