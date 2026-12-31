@@ -33,11 +33,19 @@ Method and query plans: [docs/benchmark.md](docs/benchmark.md).
 | Customer | Online booking, exam history, doctor schedules, product search |
 | Staff | Customer lookup and registration, walk-in booking, invoice lookup |
 | Doctor | Exam queue, exam results, medical records, medicine search |
-| Manager | Revenue by branch and product, doctor performance, top services, membership statistics |
+| Manager | Revenue by branch and product, doctor performance, salary adjustment |
 
 Business rules live in MySQL: stored procedures for bookings and reports, and triggers for invoice totals, stock levels and membership tiers.
 
+Vaccinations, product sales and staff transfers exist as stored procedures but have no screens yet.
+
 **Stack:** Node.js, Express, MySQL 8.0, React 19, Vite, Docker Compose.
+
+## Business analysis
+
+[docs/ba](docs/ba/README.md) (Vietnamese, English summary) covers requirements with their real status, business rules, use cases, two BPMN 2.0 processes, a data dictionary, report definitions, UAT cases and a gap analysis. It was written after the system was built.
+
+Checking the rules against the running database exposed 8 defects, now fixed. For example, a VIP member lost the tier with the first small purchase of the year, and walk-in customers earned no loyalty points.
 
 ## Run it locally
 
@@ -86,7 +94,7 @@ University team project, team of 4, December 2025. This repository is a fork of 
 
 My part in the team project ([@tqKhanh1712](https://github.com/tqKhanh1712)): the SQL script, fixes to stored procedures, database connection and import scripts, and the first API controllers.
 
-Changes made later in this fork (December 2026): Docker setup, one-command database build, benchmark, API tests, and corrections to the revenue and summary reports.
+Changes made later in this fork (December 2026): Docker setup, one-command database build, benchmark, API tests, corrections to the revenue and summary reports, business analysis documents, and the business rule fixes listed there.
 
 ## Repository layout
 
@@ -95,5 +103,5 @@ src/backend/    Express API and tests
 src/connect/    Tables, procedures, triggers, data import, benchmark
 src/frontend/   React application
 sql/script.sql  Original SQL Server version of the schema and procedures
-docs/           Benchmark results
+docs/           Business analysis and benchmark results
 ```
