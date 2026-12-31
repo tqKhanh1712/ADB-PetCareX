@@ -18,24 +18,24 @@ Ngoài ra, 27 endpoint đọc dữ liệu và doanh thu theo ngày, tháng, quý
 
 ## Kịch bản nghiệm thu (UAT)
 
-Trạng thái chung: **chưa có người dùng nghiệm thu**. Chạy trên giao diện, trừ các ca ghi rõ.
+Ngày 31/12/2026, cả 14 ca đều **đạt** khi chạy tự động bằng trình duyệt trên database cục bộ. Ca ghi rõ "gọi API" hoặc "stored procedure" không đi qua giao diện. **Chưa có người dùng nghiệm thu.**
 
-| Mã | Kịch bản | Kết quả mong đợi | Yêu cầu |
-|---|---|---|---|
-| UAT-01 | Tìm thức ăn cho mèo dưới 500.000 đồng | Chỉ hiện hàng còn trong kho, đúng khoảng giá | FR-01 |
-| UAT-02 | Mở lịch sử khám của một thú cưng | Lần khám mới nhất ở trên cùng | FR-02 |
-| UAT-03 | Đặt lịch ngày mai | Báo thành công; phiếu có trong hàng chờ của bác sĩ | FR-03, FR-15 |
-| UAT-04 | Đặt lịch vào giờ đã qua | Từ chối, nêu lý do | FR-03 |
-| UAT-05 | Tìm số điện thoại chưa có, tạo khách và thú cưng, lập phiếu khám | Hoàn tất trong một màn hình | FR-06 đến FR-09 |
-| UAT-06 | Đăng ký lại số điện thoại đã có | Từ chối, không tạo hồ sơ thứ hai | FR-07 |
-| UAT-07 | Lập phiếu ở chi nhánh khác chi nhánh mặc định | Hóa đơn thuộc đúng chi nhánh đã chọn | FR-09 |
-| UAT-08 | Khách VIP lập phiếu khám 150.000 đồng | Vẫn là VIP, thêm 3 điểm | FR-09 |
-| UAT-09 | Bác sĩ khám và ghi kết quả có ngày tái khám | Phiếu rời hàng chờ; khách xem được kết quả | FR-18, FR-02 |
-| UAT-10 | Vào đúng ngày tái khám, bác sĩ mở trang chính | Thấy thú cưng trong danh sách tái khám | FR-14 |
-| UAT-11 | Ghi kết quả lần hai cho cùng phiếu (gọi API) | Từ chối | FR-18 |
-| UAT-12 | So doanh thu tháng hiện tại với tổng các hóa đơn trong tháng | Hai số bằng nhau | FR-20 |
-| UAT-13 | Xem xếp hạng bác sĩ, tăng lương 10% cho người đứng đầu | Lương mới bằng 110% lương cũ | FR-22, FR-23 |
-| UAT-14 | Bán quá số lượng tồn kho (gọi stored procedure) | Từ chối, tồn kho không đổi | FR-12 |
+| Mã | Kịch bản | Kết quả mong đợi | Kết quả thực tế | Yêu cầu |
+|---|---|---|---|---|
+| UAT-01 | Tìm thức ăn cho mèo dưới 500.000 đồng | Chỉ hiện hàng còn trong kho, đúng khoảng giá | 11 sản phẩm, đều đúng loại, giá và còn hàng | FR-01 |
+| UAT-02 | Mở lịch sử khám của một thú cưng | Lần khám mới nhất ở trên cùng | 2 lần khám, mới nhất ở trên cùng | FR-02 |
+| UAT-03 | Đặt lịch ngày mai | Báo thành công; phiếu có trong hàng chờ của bác sĩ | Phiếu "Đã đặt lịch" xuất hiện trong hàng chờ | FR-03, FR-15 |
+| UAT-04 | Đặt lịch vào giờ đã qua | Từ chối, nêu lý do | Từ chối: "Ngày hẹn phải lớn hơn thời điểm hiện tại." | FR-03 |
+| UAT-05 | Tìm số điện thoại chưa có, tạo khách và thú cưng, lập phiếu khám | Hoàn tất trong một màn hình | Tạo khách, thú cưng và phiếu trong một màn hình; khách được 3 điểm | FR-06 đến FR-09 |
+| UAT-06 | Đăng ký lại số điện thoại đã có | Từ chối, không tạo hồ sơ thứ hai | Từ chối: số điện thoại đã được đăng ký | FR-07 |
+| UAT-07 | Lập phiếu ở chi nhánh khác chi nhánh mặc định | Hóa đơn thuộc đúng chi nhánh đã chọn | Hóa đơn thuộc CN003 như đã chọn | FR-09 |
+| UAT-08 | Khách VIP lập phiếu khám 150.000 đồng | Vẫn là VIP, thêm 3 điểm | Vẫn là VIP, thêm 3 điểm | FR-09 |
+| UAT-09 | Bác sĩ khám và ghi kết quả có ngày tái khám | Phiếu rời hàng chờ; khách xem được kết quả | Phiếu rời hàng chờ; lịch sử khám có chẩn đoán (đọc qua API) | FR-18, FR-02 |
+| UAT-10 | Vào đúng ngày tái khám, bác sĩ mở trang chính | Thấy thú cưng trong danh sách tái khám | Thú cưng có trong danh sách tái khám (đổi ngày hẹn thành hôm nay để thử) | FR-14 |
+| UAT-11 | Ghi kết quả lần hai cho cùng phiếu (gọi API) | Từ chối | Từ chối: "Phiếu này đã được khám xong rồi." | FR-18 |
+| UAT-12 | So doanh thu tháng hiện tại với tổng các hóa đơn trong tháng | Hai số bằng nhau | Khớp: 621.000 đồng trên 4 hóa đơn | FR-20 |
+| UAT-13 | Xem xếp hạng bác sĩ, tăng lương 10% cho người đứng đầu | Lương mới bằng 110% lương cũ | Lương 8.000.000 thành 8.800.000 đồng | FR-22, FR-23 |
+| UAT-14 | Bán quá số lượng tồn kho (gọi stored procedure) | Từ chối, tồn kho không đổi | Từ chối: "Số Lượng sản phẩm tồn kho không đủ"; tồn kho giữ nguyên | FR-12 |
 
 ## Lỗi đã sửa nhờ đối chiếu quy tắc
 
